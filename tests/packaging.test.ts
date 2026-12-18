@@ -1,11 +1,14 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 import { specSection } from "../src/spec-section.ts";
 import { USER_AGENT } from "../src/user-agent.ts";
 import { freshCheckout, removeCheckouts } from "./fresh-checkout.ts";
+import { pkg } from "./manifests.ts";
 
-const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+/** What `npm pack --json` says it packed. */
+const PackedSchema = z.tuple([z.object({ files: z.array(z.object({ path: z.string() })) })]);
 
 afterAll(removeCheckouts);
 
@@ -58,7 +61,7 @@ describe("the package", () => {
     // `npm pack` and `npm publish` and leaves install time untouched — the
     // install-time/publish-time split is a claim this project makes to users,
     // so it is tested rather than merely true (SPEC 8.2).
-    expect(pkg.scripts.prepack).toBe("npm run build");
+    expect(pkg.scripts["prepack"]).toBe("npm run build");
   });
 
   it("declares no runtime dependencies: the bundle inlines all three", () => {
@@ -113,12 +116,12 @@ describe("the package", () => {
     const out = execFileSync("npm", ["pack", "--dry-run", "--json"], { cwd: freshCheckout(), encoding: "utf8" });
     // `prepack` runs the build, and tsup's own log shares this stdout — the
     // report is the JSON array that starts on a line of its own after it.
-    const start = out.search(/^\[$/m);
+    const start = out.search(/^\[$/mu);
     expect(start, `no JSON report in \`npm pack\` output:\n${out}`).toBeGreaterThanOrEqual(0);
-    const packed = JSON.parse(out.slice(start));
-    const paths: string[] = packed[0].files.map((file: { path: string }) => file.path);
+    const [packed] = PackedSchema.parse(JSON.parse(out.slice(start)));
+    const paths = packed.files.map((file) => file.path);
 
-    expect(paths.sort()).toEqual([
+    expect(paths.toSorted()).toEqual([
       "LICENSE",
       "README.md",
       "dist/category-tree.json",
@@ -171,7 +174,7 @@ describe("what the maintenance scripts can import", () => {
   it("runs every script under plain Node, with no flag a later Node can drop", () => {
     // Node 26 removed `--experimental-transform-types` and refuses to start when
     // it is passed, which took the fixture captures down with it.
-    const commands = Object.values<string>(pkg.scripts).filter((command) => command.includes("scripts/"));
+    const commands = Object.values(pkg.scripts).filter((command) => command.includes("scripts/"));
     expect(commands.length).toBeGreaterThan(5);
     for (const command of commands) expect(command).toMatch(/^node scripts\/[\w-]+\.ts$/u);
   });

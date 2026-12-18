@@ -3,10 +3,16 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { z } from "zod";
+import { isRecord } from "../src/record.ts";
+import { readPackageJson } from "./lib/package-json.ts";
 import { MCPB_STAGING_DIR } from "./stage-mcpb.ts";
 
 const ROOT = new URL("../", import.meta.url);
 const MCPB_PACKAGE = "@anthropic-ai/mcpb";
+
+/** npm's two spellings of `bin`: one path, or one path per command. */
+const McpbBinSchema = z.union([z.string(), z.object({ mcpb: z.string() })]);
 
 /**
  * Where the `mcpb` CLI is, asked of the package rather than assumed of it.
@@ -22,8 +28,11 @@ function mcpbCli(): string {
   for (let parent = dirname(directory); ; parent = dirname((directory = parent))) {
     const manifest = join(directory, "package.json");
     if (existsSync(manifest)) {
-      const { name, bin } = JSON.parse(readFileSync(manifest, "utf8"));
-      if (name === MCPB_PACKAGE) return join(directory, typeof bin === "string" ? bin : bin.mcpb);
+      const owner: unknown = JSON.parse(readFileSync(manifest, "utf8"));
+      if (isRecord(owner) && owner["name"] === MCPB_PACKAGE) {
+        const bin = McpbBinSchema.parse(owner["bin"]);
+        return join(directory, typeof bin === "string" ? bin : bin.mcpb);
+      }
     }
     if (parent === directory) throw new Error(`cannot find the ${MCPB_PACKAGE} package around ${directory}`);
   }
@@ -61,16 +70,12 @@ export function defaultMcpbPath(version: string = packageVersion()): string {
 
 /** The version the release is cutting, which `semantic-release` has bumped. */
 function packageVersion(): string {
-  return packageManifest().version;
+  return readPackageJson().version;
 }
 
 /** The name npm publishes under, which the packed asset is named for. */
 function packageName(): string {
-  return packageManifest().name;
-}
-
-function packageManifest(): { name: string; version: string } {
-  return JSON.parse(readFileSync(new URL("package.json", ROOT), "utf8"));
+  return readPackageJson().name;
 }
 
 /**
@@ -91,4 +96,4 @@ export function packMcpb(output: string = defaultMcpbPath()): string {
   return output;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) console.log(packMcpb());
+if (process.argv[1] === import.meta.filename) console.log(packMcpb());

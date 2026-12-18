@@ -38,7 +38,7 @@ export function readRateLimitMs(env: Record<string, string | undefined> = proces
   // Deliberately stricter than Number(): a decimal, an exponent, a hex literal
   // or a stray unit suffix is a typo, not a value to interpret.
   const digits = raw.trim();
-  if (!/^\d+$/.test(digits) || !Number.isSafeInteger(Number(digits))) {
+  if (!/^\d+$/u.test(digits) || !Number.isSafeInteger(Number(digits))) {
     throw new ConfigError(
       `${RATE_LIMIT_ENV_VAR} must be a non-negative integer number of milliseconds, got ${JSON.stringify(raw)}`,
     );

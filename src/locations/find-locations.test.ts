@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { CityDataset } from "./city-dataset.ts";
 import { findLocations, qualifiedLocationName } from "./find-locations.ts";
+import { defined } from "../../tests/support.ts";
 
 const state = (location_id: number, name: string, slug: string) =>
   ({ location_id, name, slug, level: "state", state: name }) as const;
 
-const locality = (location_id: number, name: string, slug: string, state: string) =>
-  ({ location_id, name, slug, level: "locality", state }) as const;
+const locality = (location_id: number, name: string, slug: string, stateName: string) =>
+  ({ location_id, name, slug, level: "locality", state: stateName }) as const;
 
 const DATASET: CityDataset = [
   state(928, "Nordrhein-Westfalen", "nordrhein-westfalen"),
@@ -19,11 +20,11 @@ const DATASET: CityDataset = [
 
 describe("qualifiedLocationName", () => {
   it("qualifies a locality with its federal state", () => {
-    expect(qualifiedLocationName(DATASET[2]!)).toBe("Nordrhein-Westfalen > Köln");
+    expect(qualifiedLocationName(defined(DATASET[2]))).toBe("Nordrhein-Westfalen > Köln");
   });
 
   it("leaves a federal state unqualified", () => {
-    expect(qualifiedLocationName(DATASET[1]!)).toBe("Berlin");
+    expect(qualifiedLocationName(defined(DATASET[1]))).toBe("Berlin");
   });
 });
 

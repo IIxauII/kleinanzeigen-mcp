@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { USER_AGENT } from "../../src/user-agent.ts";
 import { createGet, REQUEST_GAP_MS, SiteError } from "./site.ts";
+import { defined } from "../../tests/support.ts";
 
 type Call = { url: string; at: number; headers: Record<string, string> };
 
@@ -8,12 +9,13 @@ type Call = { url: string; at: number; headers: Record<string, string> };
 function recorder(answer: (url: string) => Response | Promise<Response> = () => new Response("ok")) {
   const calls: Call[] = [];
   const fetchImpl: typeof fetch = (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
     calls.push({
-      url: String(input),
+      url,
       at: Date.now(),
-      headers: (init?.headers ?? {}) as Record<string, string>,
+      headers: Object.fromEntries(new Headers(init?.headers)),
     });
-    return Promise.resolve(answer(String(input)));
+    return Promise.resolve(answer(url));
   };
   return { calls, fetchImpl };
 }
@@ -39,7 +41,7 @@ describe("the maintenance scripts' GET", () => {
     await second;
 
     expect(calls.map((call) => call.url)).toEqual(["https://example.test/a", "https://example.test/b"]);
-    expect(calls[1]!.at - calls[0]!.at).toBeGreaterThanOrEqual(REQUEST_GAP_MS);
+    expect(defined(calls[1]).at - defined(calls[0]).at).toBeGreaterThanOrEqual(REQUEST_GAP_MS);
     expect(REQUEST_GAP_MS).toBe(1500);
   });
 
@@ -55,13 +57,13 @@ describe("the maintenance scripts' GET", () => {
     await both;
 
     expect(calls).toHaveLength(2);
-    expect(calls[1]!.at - calls[0]!.at).toBeGreaterThanOrEqual(REQUEST_GAP_MS);
+    expect(defined(calls[1]).at - defined(calls[0]).at).toBeGreaterThanOrEqual(REQUEST_GAP_MS);
   });
 
   it("identifies itself with the project's User-Agent, as the running server does", async () => {
     const { calls, fetchImpl } = recorder();
     await createGet({ fetchImpl, gapMs: 0, onRequest: () => {} })("https://example.test/a");
-    expect(calls[0]!.headers).toEqual({ "user-agent": USER_AGENT });
+    expect(defined(calls[0]).headers).toEqual({ "user-agent": USER_AGENT });
   });
 
   it("throws a SiteError on a status that is not ok, naming the url and the status", async () => {
@@ -80,7 +82,7 @@ describe("the maintenance scripts' GET", () => {
   it("says what it fetched and how much of it came back", async () => {
     const lines: string[] = [];
     const { fetchImpl } = recorder(() => new Response("12345"));
-    await createGet({ fetchImpl, gapMs: 0, onRequest: (line) => lines.push(line) })("https://example.test/a");
+    await createGet({ fetchImpl, gapMs: 0, onRequest: (line) => void lines.push(line) })("https://example.test/a");
     expect(lines).toEqual(["GET https://example.test/a → 200, 5 chars"]);
   });
 });

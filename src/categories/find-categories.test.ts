@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CategoryTree } from "./category-tree.ts";
 import { findCategories, qualifiedName } from "./find-categories.ts";
+import { defined } from "../../tests/support.ts";
 
 const node = (category_id: number, name: string, slug: string, parent: { id: number; name: string } | null) => ({
   category_id,
@@ -23,11 +24,11 @@ const TREE: CategoryTree = [
 
 describe("qualifiedName", () => {
   it("qualifies a subcategory with its parent", () => {
-    expect(qualifiedName(TREE[1]!)).toBe("Auto, Rad & Boot > Fahrräder & Zubehör");
+    expect(qualifiedName(defined(TREE[1]))).toBe("Auto, Rad & Boot > Fahrräder & Zubehör");
   });
 
   it("leaves a top-level category unqualified", () => {
-    expect(qualifiedName(TREE[0]!)).toBe("Auto, Rad & Boot");
+    expect(qualifiedName(defined(TREE[0]))).toBe("Auto, Rad & Boot");
   });
 });
 

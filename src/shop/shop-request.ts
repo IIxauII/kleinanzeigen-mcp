@@ -37,7 +37,7 @@ export const GetShopArgsSchema = z.strictObject({
     // asked for.
     .regex(/^[^/\\?#]+$/u, "shop_slug is the handle on its own — the segment after /pro/, without the rest of the URL")
     // `.` and `..` are not handles; both resolve away from the shop page entirely.
-    .refine((slug) => slug !== "." && slug !== "..", { message: "shop_slug is not a path traversal" }),
+    .refine((slug) => slug !== "." && slug !== "..", { error: "shop_slug is not a path traversal" }),
   page: z.number().int().min(1).optional(),
   keywords: z.string().optional(),
   category_id: z.number().int().positive().optional(),

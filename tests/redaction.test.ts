@@ -2,6 +2,7 @@ import * as cheerio from "cheerio";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { group } from "../src/capture-group.ts";
 
 /**
  * The fixtures, held against the redaction rule `scripts/redact.ts` states
@@ -22,7 +23,7 @@ import { describe, expect, it } from "vitest";
  */
 const DIR = fileURLToPath(new URL("./fixtures/", import.meta.url));
 
-const FILES = readdirSync(DIR).sort();
+const FILES = readdirSync(DIR).toSorted();
 
 const read = (name: string): string => readFileSync(`${DIR}${name}`, "utf8");
 
@@ -36,8 +37,8 @@ const read = (name: string): string => readFileSync(`${DIR}${name}`, "utf8");
  */
 function leaks(check: (body: string, name: string, report: (value: string) => void) => void): string[] {
   const found = new Set<string>();
-  for (const name of FILES) check(read(name), name, (value) => found.add(`${name}: ${value}`));
-  return [...found].sort();
+  for (const name of FILES) check(read(name), name, (value) => void found.add(`${name}: ${value}`));
+  return [...found].toSorted();
 }
 
 /**
@@ -82,9 +83,11 @@ describe("every committed fixture", () => {
   it("carries only synthetic ad ids, in tracking attributes as much as in markup", () => {
     expect(
       leaks((body, _name, report) => {
-        for (const [, key, value] of body.matchAll(AD_ID)) {
-          const synthetic = key!.toLowerCase() === "partneradid" ? SYNTHETIC_PARTNER_AD_ID : SYNTHETIC_AD_ID;
-          if (!synthetic.test(value!)) report(`${key}=${value}`);
+        for (const match of body.matchAll(AD_ID)) {
+          const key = group(match, 1);
+          const value = group(match, 2);
+          const synthetic = key.toLowerCase() === "partneradid" ? SYNTHETIC_PARTNER_AD_ID : SYNTHETIC_AD_ID;
+          if (!synthetic.test(value)) report(`${key}=${value}`);
         }
       }),
     ).toEqual([]);
@@ -93,10 +96,11 @@ describe("every committed fixture", () => {
   it("names no real shop in a `Zum shop` link title", () => {
     expect(
       leaks((body, _name, report) => {
-        for (const [, name] of body.matchAll(SHOP_TITLE)) {
+        for (const match of body.matchAll(SHOP_TITLE)) {
+          const name = group(match, 1);
           // Trimmed, as the link text is: the site pads some of these titles
           // with a trailing space, which is its markup and identifies nobody.
-          if (!SYNTHETIC_SHOP.test(name!.trim())) report(`title="Zum shop ${name}"`);
+          if (!SYNTHETIC_SHOP.test(name.trim())) report(`title="Zum shop ${name}"`);
         }
       }),
     ).toEqual([]);

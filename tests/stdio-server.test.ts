@@ -97,9 +97,15 @@ describe("the built server over stdio", () => {
     });
     let stderr = "";
     let stdout = "";
-    child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
-    child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString()));
-    const code = await new Promise<number | null>((resolve) => child.on("exit", resolve));
+    child.stderr.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString();
+    });
+    child.stdout.on("data", (chunk: Buffer) => {
+      stdout += chunk.toString();
+    });
+    const code = await new Promise<number | null>((resolve) => {
+      child.on("exit", resolve);
+    });
 
     expect(code).not.toBe(0);
     expect(stderr).toContain("KLEINANZEIGEN_MCP_RATE_LIMIT_MS");
@@ -116,7 +122,9 @@ describe("the built server over stdio", () => {
     const child = spawnProcess(process.execPath, [BUNDLE, "--check-drift"]);
     let stderr = "";
     let stdout = "";
-    child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString()));
+    child.stdout.on("data", (chunk: Buffer) => {
+      stdout += chunk.toString();
+    });
     const started = await new Promise<string>((resolve) => {
       child.stderr.on("data", (chunk: Buffer) => {
         stderr += chunk.toString();
@@ -137,7 +145,9 @@ describe("the built server over stdio", () => {
       env: { ...process.env, KLEINANZEIGEN_MCP_RATE_LIMIT_MS: "5000" },
     });
     const started = await new Promise<string>((resolve) => {
-      child.stderr.on("data", (chunk: Buffer) => resolve(chunk.toString()));
+      child.stderr.on("data", (chunk: Buffer) => {
+        resolve(chunk.toString());
+      });
     });
     child.kill();
     expect(JSON.parse(started)).toMatchObject({ event: "server_started", rate_limit_ms: 5000 });

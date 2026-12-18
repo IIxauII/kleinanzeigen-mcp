@@ -14,7 +14,7 @@
  * `Köln` folds to `koln`, which is what a caller typing unaccented ASCII writes.
  */
 function foldForMatch(value: string): string {
-  return stripMarks(value.toLowerCase()).replace(/\s+/gu, " ").trim();
+  return stripMarks(value.toLowerCase()).replaceAll(/\s+/gu, " ").trim();
 }
 
 /**
@@ -29,16 +29,16 @@ function foldForMatch(value: string): string {
 function foldExpandingUmlauts(value: string): string {
   const expanded = value
     .toLowerCase()
-    .replace(/ä/gu, "ae")
-    .replace(/ö/gu, "oe")
-    .replace(/ü/gu, "ue")
-    .replace(/ß/gu, "ss");
-  return stripMarks(expanded).replace(/\s+/gu, " ").trim();
+    .replaceAll("ä", "ae")
+    .replaceAll("ö", "oe")
+    .replaceAll("ü", "ue")
+    .replaceAll("ß", "ss");
+  return stripMarks(expanded).replaceAll(/\s+/gu, " ").trim();
 }
 
 /** NFD, minus every combining mark, recomposed. */
 function stripMarks(value: string): string {
-  return value.normalize("NFD").replace(/\p{M}/gu, "");
+  return value.normalize("NFD").replaceAll(/\p{M}/gu, "");
 }
 
 /**

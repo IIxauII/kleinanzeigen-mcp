@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { configureFetchCore, resetFetchCore, type FetchImpl } from "../fetch/core.ts";
 import { createServer } from "../server.ts";
 import { SHOP_PAGE_SIZE } from "../shop/shop-request.ts";
-import { GET_SHOP_DESCRIPTION, type GetShopResult } from "./get-shop.ts";
+import { GET_SHOP_DESCRIPTION, GetShopResultSchema, type GetShopResult } from "./get-shop.ts";
+import { defined, structured, textContent } from "../../tests/support.ts";
 
 const fixture = (name: string, extension = "html"): string =>
   readFileSync(new URL(`../../tests/fixtures/${name}.${extension}`, import.meta.url), "utf8");
@@ -48,7 +49,7 @@ async function connect(fetchImpl: FetchImpl): Promise<Client> {
 async function get(client: Client, args: Record<string, unknown>): Promise<GetShopResult> {
   const result = await client.callTool({ name: "get_shop", arguments: args });
   expect(result.isError).toBeFalsy();
-  return result.structuredContent as unknown as GetShopResult;
+  return structured(GetShopResultSchema, result);
 }
 
 beforeEach(() => {
@@ -65,10 +66,12 @@ afterEach(() => {
 describe("get_shop over MCP", () => {
   it("is listed with the spec's description, which says private sellers cannot be reached", async () => {
     const { tools } = await (await connect(site("shop-page", "shop-ads-page-2"))).listTools();
-    const tool = tools.find((candidate) => candidate.name === "get_shop");
-    expect(tool).toBeDefined();
-    expect(tool!.description).toBe(GET_SHOP_DESCRIPTION);
-    expect(Object.keys(tool!.inputSchema.properties ?? {}).toSorted()).toEqual([
+    const tool = defined(
+      tools.find((candidate) => candidate.name === "get_shop"),
+      "get_shop",
+    );
+    expect(tool.description).toBe(GET_SHOP_DESCRIPTION);
+    expect(Object.keys(tool.inputSchema.properties ?? {}).toSorted()).toEqual([
       "category_id",
       "keywords",
       "location_id",
@@ -136,7 +139,7 @@ describe("get_shop over MCP", () => {
     const client = await connect(site("shop-page", "shop-ads-empty", 204));
     const result = await client.callTool({ name: "get_shop", arguments: { shop_slug: SLUG, page: 2 } });
     expect(result.isError).toBe(true);
-    expect(JSON.parse((result.content as { text: string }[])[0]!.text)).toMatchObject({ error: "http_error" });
+    expect(textContent(result)).toMatchObject({ error: "http_error" });
   });
 
   it("caches each RPC page under its own key, because both pages are one URL", async () => {
@@ -144,7 +147,7 @@ describe("get_shop over MCP", () => {
     await get(client, { shop_slug: SLUG, page: 2 });
     await get(client, { shop_slug: SLUG, page: 2 });
     await get(client, { shop_slug: SLUG, page: 3 });
-    expect(sent.map((request) => (request.body as { pageNum: number }).pageNum)).toEqual([2, 3]);
+    expect(sent.map((request) => request.body)).toMatchObject([{ pageNum: 2 }, { pageNum: 3 }]);
   });
 
   it("refuses a slug that is a pasted URL rather than repairing it", async () => {

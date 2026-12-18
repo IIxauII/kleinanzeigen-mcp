@@ -1,4 +1,4 @@
-import { getMcpConfigForManifest } from "@anthropic-ai/mcpb";
+import { getMcpConfigForManifest, v0_4 } from "@anthropic-ai/mcpb";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -8,10 +8,11 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mcpb, packMcpb } from "../scripts/pack-mcpb.ts";
 import { MCPB_STAGING_DIR, MCPB_STAGING_FILES } from "../scripts/stage-mcpb.ts";
+import { pkg, readJson } from "./manifests.ts";
+import { defined, inheritedEnv } from "./support.ts";
 
 const MANIFEST_PATH = fileURLToPath(new URL("../manifest.json", import.meta.url));
-const manifest = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
-const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+const manifest = v0_4.McpbManifestSchema.parse(readJson("manifest.json"));
 
 /**
  * What Claude Desktop would spawn for this manifest, produced by
@@ -80,7 +81,7 @@ describe("the MCPB manifest", () => {
     expect(manifest.author.name).toBe(pkg.author);
     expect(manifest.license).toBe(pkg.license);
     expect(manifest.homepage).toBe(pkg.homepage);
-    expect(manifest.repository.url).toBe(pkg.repository);
+    expect(manifest.repository?.url).toBe(pkg.repository);
     expect(manifest.support).toBe(pkg.bugs);
     expect(manifest.keywords).toEqual(pkg.keywords);
   });
@@ -104,7 +105,7 @@ describe("the MCPB manifest", () => {
     expect(manifest.server.entry_point).toBe("dist/index.js");
     expect(manifest.server.mcp_config.command).toBe("node");
     expect(manifest.server.mcp_config.args).toEqual(["${__dirname}/dist/index.js"]);
-    expect(manifest.compatibility.runtimes.node).toBe(pkg.engines.node);
+    expect(manifest.compatibility?.runtimes?.node).toBe(pkg.engines.node);
   });
 
   /**
@@ -114,7 +115,7 @@ describe("the MCPB manifest", () => {
   describe("hands the rate-limit knob to the server as an environment value", () => {
     async function env(userConfig: Record<string, string | number>): Promise<Record<string, string>> {
       const config = await hostConfig("/extensions/kanzeigen-mcp", userConfig);
-      return (config.env ?? {}) as Record<string, string>;
+      return config.env ?? {};
     }
 
     it("substitutes the declared default when the user leaves the field alone", async () => {
@@ -124,7 +125,7 @@ describe("the MCPB manifest", () => {
       // transport opens — a clean install that fails with only stderr to say
       // why. `required: true` is not the fix: the host then skips generating
       // the MCP config entirely (SPEC 8.7).
-      expect(manifest.user_config.rate_limit_ms).toMatchObject({
+      expect(manifest.user_config?.["rate_limit_ms"]).toMatchObject({
         type: "number",
         default: 1500,
         min: 0,
@@ -150,7 +151,9 @@ describe("the packed MCPB bundle", () => {
   const temporary: string[] = [];
   let unpacked: string;
 
-  afterAll(() => temporary.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+  afterAll(() => {
+    for (const dir of temporary) rmSync(dir, { recursive: true, force: true });
+  });
 
   beforeAll(() => {
     // No skip: a missing staging directory is a failure, not a silent pass. A
@@ -170,16 +173,16 @@ describe("the packed MCPB bundle", () => {
     // sides of the pack: the allowlist is what was assembled, and the archive
     // is what the allowlist held — no `src/`, no `data/`, no `scripts/`, no
     // fixtures, no `node_modules` (SPEC 8.7).
-    const expected = [...MCPB_STAGING_FILES].sort();
-    expect(tree(MCPB_STAGING_DIR).sort()).toEqual(expected);
-    expect(tree(unpacked).sort()).toEqual(expected);
+    const expected = [...MCPB_STAGING_FILES].toSorted();
+    expect(tree(MCPB_STAGING_DIR).toSorted()).toEqual(expected);
+    expect(tree(unpacked).toSorted()).toEqual(expected);
   });
 
   it('keeps `"type": "module"` beside the entry, so no cold start warns', () => {
     // The whole reason `package.json` is in the bundle: without it Node
     // reparses the ESM entry by syntax detection and emits
     // MODULE_TYPELESS_PACKAGE_JSON on stderr every time.
-    expect(JSON.parse(readFileSync(join(unpacked, "package.json"), "utf8")).type).toBe("module");
+    expect(JSON.parse(readFileSync(join(unpacked, "package.json"), "utf8"))).toMatchObject({ type: "module" });
   });
 
   it("starts from the extracted directory with both datasets beside it", async () => {
@@ -192,7 +195,8 @@ describe("the packed MCPB bundle", () => {
     // reads work unchanged, but only if both files are in the zip. That is the
     // one thing that would break silently (SPEC 8.2, 8.7).
     const launch = await hostConfig(unpacked);
-    expect(launch.args).toEqual([`${unpacked}/dist/index.js`]);
+    const args = defined(launch.args, "the launch arguments");
+    expect(args).toEqual([`${unpacked}/dist/index.js`]);
 
     const client = new Client({ name: "test-client", version: "0.0.0" });
     await client.connect(
@@ -201,8 +205,8 @@ describe("the packed MCPB bundle", () => {
         // the runtime and nothing node-shaped is in the zip, so this resolves
         // against PATH exactly as it would on a user's machine.
         command: launch.command,
-        args: launch.args,
-        env: { ...(process.env as Record<string, string>), ...launch.env },
+        args,
+        env: { ...inheritedEnv(), ...launch.env },
       }),
     );
     try {

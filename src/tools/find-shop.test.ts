@@ -1,12 +1,14 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { isCategoryTreeLoaded, resetCategoryTree, type CategoryTree } from "../categories/category-tree.ts";
 import { configureFetchCore, resetFetchCore, type FetchImpl } from "../fetch/core.ts";
 import type { CityDataset } from "../locations/city-dataset.ts";
 import { createServer } from "../server.ts";
 import { DIRECTORY_PAGE_SIZE } from "../shop/directory-request.ts";
-import { FIND_SHOP_DESCRIPTION, type FindShopResult } from "./find-shop.ts";
+import { FIND_SHOP_DESCRIPTION, FindShopResultSchema, type FindShopResult } from "./find-shop.ts";
+import { defined, structured } from "../../tests/support.ts";
 
 const fixture = (name: string): string =>
   readFileSync(new URL(`../../tests/fixtures/${name}.json`, import.meta.url), "utf8");
@@ -44,7 +46,7 @@ function site(name: string, status = 200): FetchImpl {
     sent.push({
       url,
       method: init.method ?? "GET",
-      body: JSON.parse(String(init.body)) as Record<string, unknown>,
+      body: z.record(z.string(), z.unknown()).parse(JSON.parse(z.string().parse(init.body))),
     });
     return landing(fixture(name), status);
   };
@@ -64,7 +66,7 @@ async function connect(fetchImpl: FetchImpl): Promise<Client> {
 async function find(client: Client, args: Record<string, unknown>): Promise<FindShopResult> {
   const result = await client.callTool({ name: "find_shop", arguments: args });
   expect(result.isError).toBeFalsy();
-  return result.structuredContent as unknown as FindShopResult;
+  return structured(FindShopResultSchema, result);
 }
 
 beforeEach(() => {
@@ -138,12 +140,12 @@ describe("find_shop over MCP", () => {
     await find(client, { name: "autohaus" });
     await find(client, { name: "autohaus", page: 2 });
     expect(sent).toHaveLength(2);
-    expect(sent[1]!.body["from"]).toBe(50);
+    expect(defined(sent[1]).body["from"]).toBe(50);
   });
 
   it("passes the caller's string through and never transliterates it", async () => {
     await find(await connect(site("shop-directory")), { name: "Köln" });
-    expect(sent[0]!.body["fulltext"]).toBe("Köln");
+    expect(defined(sent[0]).body["fulltext"]).toBe("Köln");
   });
 
   it("does not expose page size, view or search scope, and fixes them in code", async () => {
@@ -151,7 +153,7 @@ describe("find_shop over MCP", () => {
     const refused = await client.callTool({ name: "find_shop", arguments: { name: "x", page_size: 20 } });
     expect(refused.isError).toBe(true);
     await find(client, { name: "x" });
-    expect(sent[0]!.body).toMatchObject({ pageSize: 50, view: "CARD", searchScope: "BOTH" });
+    expect(defined(sent[0]).body).toMatchObject({ pageSize: 50, view: "CARD", searchScope: "BOTH" });
   });
 
   it("validates the category id against the bundled tree, at no request", async () => {
@@ -162,7 +164,7 @@ describe("find_shop over MCP", () => {
     expect(sent).toHaveLength(0);
 
     await find(client, { name: "x", category_id: 210, location_id: 3331 });
-    expect(sent[0]!.body).toMatchObject({ categoryId: 210, locationId: 3331 });
+    expect(defined(sent[0]).body).toMatchObject({ categoryId: 210, locationId: 3331 });
   });
 
   it("refuses an empty name rather than asking for the whole directory", async () => {

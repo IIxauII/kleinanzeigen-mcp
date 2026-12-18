@@ -997,7 +997,7 @@ It runs **on every PR and again as a pre-publish gate**: on a PR it catches pack
 
 `tests/packaging.test.ts` keeps its `bin` / `files` / `engines` / lockfile checks and its negative lifecycle list, gains the positive `prepack` assertion and an assertion that `dependencies` is **absent**, and moves its native-dependency check **onto the packed tarball's contents** — that check goes vacuous the moment nothing is a non-dev dependency.
 
-**CI runs `npm ci → build → typecheck → test` on Node 22, 24 and 26** — every LTS line from the declared `engines` floor to the active one. `npm test` stays the single gate, so nothing is CI-only and local and CI cannot drift. `mise.toml` names the versions and the tasks, `mise.lock` pins their patches, and every workflow takes its Node from there.
+**CI runs `npm ci → format check → lint → build → typecheck → test` on Node 22, 24 and 26** — every LTS line from the declared `engines` floor to the active one. `mise run check` is the single gate, so nothing is CI-only and local and CI cannot drift. `mise.toml` names the versions and the tasks, `mise.lock` pins their patches, and every workflow takes its Node from there.
 
 **How much of the suite is fixture-driven versus live is not settled here** — see §10.
 

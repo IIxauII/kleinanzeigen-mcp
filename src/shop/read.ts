@@ -1,4 +1,5 @@
 import { ParseError } from "../fetch/errors.ts";
+import { isRecord } from "../record.ts";
 
 /**
  * The five readings every shop decoder does, written once (SPEC 5.8).
@@ -12,10 +13,8 @@ import { ParseError } from "../fetch/errors.ts";
  */
 
 export const record = (value: unknown, what: string): Record<string, unknown> => {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    throw new ParseError(`${what} is not an object`);
-  }
-  return value as Record<string, unknown>;
+  if (!isRecord(value)) throw new ParseError(`${what} is not an object`);
+  return value;
 };
 
 export const list = (value: unknown, what: string): unknown[] => {

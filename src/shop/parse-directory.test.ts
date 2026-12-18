@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { ParseError } from "../fetch/errors.ts";
 import { decodeFlattened } from "./flattened.ts";
 import { parseShopDirectory } from "./parse-directory.ts";
+import { defined } from "../../tests/support.ts";
 
 const fixture = (name: string): string =>
   readFileSync(new URL(`../../tests/fixtures/${name}.json`, import.meta.url), "utf8");
@@ -12,27 +14,35 @@ const fixture = (name: string): string =>
  * decoder reads our encoder, so the fixture's own index table is edited in
  * place instead — one slot at a time, exactly the way the capture redacts it.
  */
-type Payload = { values: unknown[]; card: Record<string, number> };
+type Slots = Record<string, number>;
+type Payload = { values: unknown[]; root: Slots; card: Slots; cardSlot: number };
+
+const SlotsSchema = z.record(z.string(), z.number());
+
+/** The slot an object of the table keeps `key`'s value in. */
+const slotOf = (slots: Slots, key: string): number => defined(slots[key], `the fixture's ${key}`);
+
+const without = (slots: Slots, key: string): Slots =>
+  Object.fromEntries(Object.entries(slots).filter(([held]) => held !== key));
 
 /** The fixture's index table, and the first candidate's key → slot map inside it. */
 function payload(name: string): Payload {
-  const values = JSON.parse(fixture(name)) as unknown[];
-  const root = values[0] as Record<string, number>;
-  const card = values[(values[root["brandingCards"]!] as number[])[0]!] as Record<string, number>;
-  return { values, card };
+  const values = z.array(z.unknown()).parse(JSON.parse(fixture(name)));
+  const root = SlotsSchema.parse(values[0]);
+  const cards = z.array(z.number()).parse(values[slotOf(root, "brandingCards")]);
+  const cardSlot = defined(cards[0], "the fixture's first card");
+  return { values, root, card: SlotsSchema.parse(values[cardSlot]), cardSlot };
 }
 
 function withCardField(name: string, key: string, held: unknown): string {
   const { values, card } = payload(name);
-  const slot = card[key];
-  if (slot === undefined) throw new Error(`the fixture's first card has no ${key}`);
-  values[slot] = held;
+  values[slotOf(card, key)] = held;
   return JSON.stringify(values);
 }
 
 function withoutCardField(name: string, key: string): string {
-  const { values, card } = payload(name);
-  delete card[key];
+  const { values, card, cardSlot } = payload(name);
+  values[cardSlot] = without(card, key);
   return JSON.stringify(values);
 }
 
@@ -65,7 +75,7 @@ describe("the shop directory", () => {
     const { matches } = parseShopDirectory(fixture("shop-directory"));
     // Mixed case survives, and so would a numeric collision suffix: two shops
     // sharing a name are told apart by it (SPEC 3.5).
-    expect(matches[0]!.shop_slug).toBe("Synthetisches-Musterhaus-GmbH-0");
+    expect(defined(matches[0]).shop_slug).toBe("Synthetisches-Musterhaus-GmbH-0");
     expect(matches.every((match) => !match.shop_slug.startsWith("/"))).toBe(true);
   });
 
@@ -78,18 +88,17 @@ describe("the shop directory", () => {
   });
 
   it("reads the seller id as the number the glossary says it is, and is loud otherwise", () => {
-    expect(parseShopDirectory(withCardField("shop-directory", "userId", "163072438")).matches[0]!.seller_id).toBe(
-      163072438,
-    );
+    const { matches } = parseShopDirectory(withCardField("shop-directory", "userId", "163072438"));
+    expect(defined(matches[0]).seller_id).toBe(163072438);
     expect(() => parseShopDirectory(withCardField("shop-directory", "userId", "nicht-numerisch"))).toThrow(ParseError);
     expect(() => parseShopDirectory(withCardField("shop-directory", "userId", 163072438))).toThrow(ParseError);
   });
 
   it("treats a missing logo and a missing location as absent, not as a failure", () => {
     const noLogo = parseShopDirectory(withoutCardField("shop-directory", "logoUrl"));
-    expect(noLogo.matches[0]!.logo_url).toBeNull();
+    expect(defined(noLogo.matches[0]).logo_url).toBeNull();
     const noLocation = parseShopDirectory(withoutCardField("shop-directory", "location"));
-    expect(noLocation.matches[0]!.location).toBeNull();
+    expect(defined(noLocation.matches[0]).location).toBeNull();
   });
 
   it("is loud about a missing name, a missing slug and a missing inventory count", () => {
@@ -109,9 +118,9 @@ describe("the shop directory", () => {
   });
 
   it("is loud about a payload that states no totalHits", () => {
-    const { values } = payload("shop-directory");
-    const metadata = values[(values[0] as Record<string, number>)["metadata"]!] as Record<string, number>;
-    delete metadata["totalHits"];
+    const { values, root } = payload("shop-directory");
+    const slot = slotOf(root, "metadata");
+    values[slot] = without(SlotsSchema.parse(values[slot]), "totalHits");
     expect(() => parseShopDirectory(JSON.stringify(values))).toThrow(ParseError);
   });
 

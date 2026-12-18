@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FetchError } from "../fetch/errors.ts";
 import { toolError, toolResult } from "./tool-result.ts";
+import { textContent } from "../../tests/support.ts";
 
 beforeEach(() => vi.spyOn(process.stderr, "write").mockReturnValue(true));
 afterEach(() => vi.restoreAllMocks());
@@ -13,8 +14,7 @@ describe("the error taxonomy at the tool boundary", () => {
       status: "gone",
       fetched_at: "2026-08-25T00:00:00.000Z",
     });
-    const content = result.content as { text: string }[];
-    expect(JSON.parse(content[0]!.text)).toEqual(result.structuredContent);
+    expect(textContent(result)).toEqual(result.structuredContent);
   });
 
   it("carries an empty match set as a normal result — nothing matched is an answer", () => {
@@ -25,15 +25,14 @@ describe("the error taxonomy at the tool boundary", () => {
     const result = toolError(new FetchError("block", "blocked; 900000 ms of cooldown left"), "search_listings");
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toBeUndefined();
-    const content = result.content as { text: string }[];
-    expect(JSON.parse(content[0]!.text)).toEqual({
+    expect(textContent(result)).toEqual({
       error: "block",
       message: "blocked; 900000 ms of cooldown left",
     });
   });
 
   it("still reports a reason for an error that came from nowhere in the taxonomy", () => {
-    const content = toolError(new Error("something else"), "get_listing").content as { text: string }[];
-    expect(JSON.parse(content[0]!.text)).toEqual({ error: "network", message: "something else" });
+    const result = toolError(new Error("something else"), "get_listing");
+    expect(textContent(result)).toEqual({ error: "network", message: "something else" });
   });
 });

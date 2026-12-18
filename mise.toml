@@ -10,5 +10,5 @@ description = "Install the dependencies exactly as package-lock.json records the
 run = "npm ci"
 
 [tasks.check]
-description = "Build, typecheck and test: the local gate before a PR, and the one CI runs"
-run = ["npm run build", "npm run typecheck", "npm test"]
+description = "Format check, lint, build, typecheck and test: the local gate before a PR, and the one CI runs"
+run = ["npm run format:check", "npm run lint", "npm run build", "npm run typecheck", "npm test"]

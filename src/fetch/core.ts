@@ -56,6 +56,16 @@ export type FetchCoreOptions = {
   cache?: Cache<unknown>;
 };
 
+/**
+ * One cache holds every tool's values, so the type is gone once a value is in
+ * it and no check here could bring it back. The caller's claim holds because
+ * the key is the request, and each kind of request has one parser.
+ */
+function readCache<T>(cache: Cache<unknown>, key: string): CacheEntry<T> | null {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return cache.get(key) as CacheEntry<T> | null;
+}
+
 /** Seconds, or an HTTP-date. Anything else is no `Retry-After` at all. */
 function retryAfterMs(response: Response): number | null {
   const header = response.headers.get("retry-after");
@@ -80,7 +90,7 @@ const isRetryableStatus = (status: number): boolean => status === 429 || status 
  */
 const stableBody = (body: PostBody): string =>
   JSON.stringify(
-    Object.fromEntries(Object.entries(body).sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))),
+    Object.fromEntries(Object.entries(body).toSorted(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))),
   );
 
 /** Anything thrown that is not already one failed attempt becomes one, keeping its reason. */
@@ -226,7 +236,7 @@ export function createFetchCore(options: FetchCoreOptions): FetchCore {
       // page 3 (SPEC 6.1). `source_url` stays the URL either way — it says
       // where the data came from, not how it was asked for.
       const entry = post === undefined ? key : `${key} ${stableBody(post)}`;
-      const cached = cache.get(entry) as CacheEntry<T> | null;
+      const cached = readCache<T>(cache, entry);
       if (cached !== null && cached.fresh) {
         // No request, and the limiter is skipped entirely (SPEC 2.8).
         log("cache_hit", { url: key, fetched_at: cached.fetched_at });
@@ -242,10 +252,11 @@ export function createFetchCore(options: FetchCoreOptions): FetchCore {
           log("breaker_open", { level: "error", url: key, cooldown_left_ms: blockedFor });
           throw refusal(blockedFor);
         }
-        const stored = cache.set(entry, await fetchFresh(key, parse, post)) as CacheEntry<T>;
+        const data = await fetchFresh(key, parse, post);
+        const { fetched_at } = cache.set(entry, data);
         return {
-          data: stored.value,
-          envelope: { fetched_at: stored.fetched_at, stale: false, source_url: key },
+          data,
+          envelope: { fetched_at, stale: false, source_url: key },
         };
       } catch (error) {
         const failed = asFailure(error);
@@ -257,7 +268,7 @@ export function createFetchCore(options: FetchCoreOptions): FetchCore {
           log("fetch_failed", { url: key, reason: failed.reason, message: failed.message });
         }
 
-        const stale = cache.get(entry) as CacheEntry<T> | null;
+        const stale = readCache<T>(cache, entry);
         if (stale === null) throw new FetchError(failed.reason, failed.message);
         log("stale_serve", { url: key, reason: failed.reason, fetched_at: stale.fetched_at });
         return {

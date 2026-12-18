@@ -16,12 +16,14 @@
  */
 import * as cheerio from "cheerio";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { z } from "zod";
 import {
   CATEGORIES_SITEMAP_URL,
   parseCategorySitemap,
   type CategorySitemapEntry,
 } from "../src/categories/category-sitemap.ts";
-import type { CategoryNode } from "../src/categories/category-tree.ts";
+import { CategoryNodeSchema, type CategoryNode } from "../src/categories/category-tree.ts";
+import { isRecord } from "../src/record.ts";
 import { createGet, note, ORIGIN } from "./lib/site.ts";
 
 const OUTPUT = new URL("../data/category-tree.json", import.meta.url);
@@ -40,7 +42,8 @@ const get = createGet();
  */
 function decodeAstroProp(value: unknown): unknown {
   if (Array.isArray(value)) {
-    const [tag, inner] = value;
+    const slots: unknown[] = value;
+    const [tag, inner] = slots;
     if (tag === 0) return decodeAstroProp(inner);
     if (tag === 1 && Array.isArray(inner)) return inner.map(decodeAstroProp);
     fail(`the search form's category list carries an Astro value tagged ${JSON.stringify(tag)}`);
@@ -51,11 +54,11 @@ function decodeAstroProp(value: unknown): unknown {
   return value;
 }
 
-type PickerCategory = { id?: unknown; children?: unknown };
-
-function pickerId(category: PickerCategory): number {
-  const id = Number(category.id);
-  if (!Number.isInteger(id)) fail(`the search form offered a category with id ${JSON.stringify(category.id)}`);
+/** The picker's id for one category. */
+function pickerId(category: unknown): number {
+  const stated = isRecord(category) ? category["id"] : undefined;
+  const id = Number(stated);
+  if (!Number.isInteger(id)) fail(`the search form offered a category with id ${JSON.stringify(stated)}`);
   return id;
 }
 
@@ -69,15 +72,18 @@ function pickerId(category: PickerCategory): number {
 function readPicker($: cheerio.CheerioAPI): Map<number, Set<number>> {
   const props = $("astro-island[component-url*='SearchForm']").attr("props");
   if (props === undefined) fail("the homepage has no search form to read top-level categories from");
-  const raw = (JSON.parse(props) as { categories?: unknown }).categories;
+  const parsed: unknown = JSON.parse(props);
+  const raw = isRecord(parsed) ? parsed["categories"] : undefined;
   const categories = raw === undefined ? undefined : decodeAstroProp(raw);
   if (!Array.isArray(categories)) fail("the search form props carry no category list");
 
   const picker = new Map<number, Set<number>>();
-  for (const category of categories as PickerCategory[]) {
+  const listed: unknown[] = categories;
+  for (const category of listed) {
     const id = pickerId(category);
     if (id === 0) continue;
-    const children = Array.isArray(category.children) ? (category.children as PickerCategory[]) : [];
+    const nested = isRecord(category) ? category["children"] : undefined;
+    const children: unknown[] = Array.isArray(nested) ? nested : [];
     picker.set(id, new Set(children.map(pickerId)));
   }
   return picker;
@@ -92,7 +98,7 @@ function readHomepage(html: string): { picker: Map<number, Set<number>>; labels:
 
   const labels = new Map<number, string>();
   for (const element of $("a[href]").toArray()) {
-    const id = /^\/s-.+\/c(\d+)$/.exec($(element).attr("href") ?? "")?.[1];
+    const id = /^\/s-.+\/c(\d+)$/u.exec($(element).attr("href") ?? "")?.[1];
     if (id === undefined) continue;
     const label = $(element).text().trim();
     if (label !== "") labels.set(Number(id), label);
@@ -193,7 +199,10 @@ function reportDrift(nodes: CategoryNode[]): void {
     note("no dataset was committed yet, so there is nothing to diff against");
     return;
   }
-  const previous: CategoryNode[] = JSON.parse(readFileSync(OUTPUT, "utf8"));
+  // Only what the comparison reads, so a node that gains a field can still be diffed.
+  const previous = z
+    .array(CategoryNodeSchema.pick({ category_id: true, name: true }))
+    .parse(JSON.parse(readFileSync(OUTPUT, "utf8")));
   const before = new Set(previous.map((node) => node.category_id));
   const after = new Set(nodes.map((node) => node.category_id));
   const added = [...after].filter((id) => !before.has(id));

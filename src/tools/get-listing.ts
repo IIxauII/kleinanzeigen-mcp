@@ -24,13 +24,13 @@ const LISTING_STATUSES = ["ok", "gone"] as const;
  * result carries none of them at all. `status` is the discriminant a caller
  * branches on, and it is never absent.
  */
-const OutputSchema = z.object({
+export const GetListingResultSchema = z.object({
   ...ENVELOPE_OUTPUT_SHAPE,
   status: z.enum(LISTING_STATUSES),
   ...ListingSchema.partial().shape,
 });
 
-export type GetListingResult = z.infer<typeof OutputSchema>;
+export type GetListingResult = z.infer<typeof GetListingResultSchema>;
 
 /**
  * One listing in full, by ad id — **exactly one request, and never a fan-out**
@@ -57,7 +57,7 @@ export function registerGetListing(server: McpServer): void {
       description: GET_LISTING_DESCRIPTION,
       annotations: READS_LIVE_SITE,
       inputSchema: GetListingArgsSchema,
-      outputSchema: OutputSchema,
+      outputSchema: GetListingResultSchema,
     },
     async ({ ad_id }: GetListingArgs) => {
       try {

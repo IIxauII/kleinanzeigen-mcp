@@ -3,6 +3,7 @@ import { fixture, rewrite, withSummary } from "../../tests/search-fixture.ts";
 import { ParseError } from "../fetch/errors.ts";
 import { parseSearchPage } from "./parse-search-page.ts";
 import { ORIGIN } from "./search-url.ts";
+import { containing, defined } from "../../tests/support.ts";
 
 /**
  * The fixtures are captured live and minimised by `npm run
@@ -35,20 +36,20 @@ describe("the rows of a search results page", () => {
   });
 
   it("carries every field the search-row type names", () => {
-    const listing = parse("search-page-1").listings[3]!;
+    const listing = defined(parse("search-page-1").listings[3]);
     expect(listing).toEqual({
       ad_id: "3400000004",
       url: "https://www.kleinanzeigen.de/s-anzeige/synthetisches-inserat-4/3400000004-217-0000",
       title: "Synthetisches Inserat 4",
       // The ~200-character text off the row's `ld+json`, not the shorter
       // visible snippet (SPEC 5.1).
-      description: expect.stringContaining("Er ist lang genug"),
+      description: containing("Er ist lang genug"),
       price: { kind: "Fixed", amount: 1500 },
       old_price: { kind: "Fixed", amount: 1800 },
       postcode: "10548",
       location_name: "Bad Grönenbach",
       posted: { value: "2026-09-23T16:58:00+02:00", precision: "minute" },
-      thumbnail: expect.stringContaining("rule=$_2.AUTO"),
+      thumbnail: containing("rule=$_2.AUTO"),
       image_count: 16,
       shipping: false,
       listing_type: "OFFER",
@@ -77,14 +78,14 @@ describe("the rows of a search results page", () => {
   it("falls back to the visible snippet on a picture-less row", () => {
     // Such a row carries no `ld+json`, because that block describes the image.
     // See SPEC §3.3's correction.
-    const listing = parse("search-wanted").listings.find((row) => row.thumbnail === null)!;
+    const listing = defined(parse("search-wanted").listings.find((row) => row.thumbnail === null));
     expect(listing.image_count).toBe(0);
     expect(listing.description).not.toBe("");
   });
 
   it("carries every one of the four price shapes off one real page", () => {
     const kinds = new Set(parse("search-wanted").listings.map((listing) => listing.price.kind));
-    expect([...kinds].sort()).toEqual(["Fixed", "Giveaway", "Negotiable", "Unpriced"]);
+    expect([...kinds].toSorted()).toEqual(["Fixed", "Giveaway", "Negotiable", "Unpriced"]);
   });
 
   it("keeps a bare VB as a negotiable price with no amount", () => {

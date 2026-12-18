@@ -53,12 +53,12 @@ export const SearchQuerySchema = z
   // **cannot be asked** rather than one it would answer with an honest empty
   // set (SPEC 11.4). Everything else the site can answer is left to the site.
   .refine((query) => query.location === undefined || query.location_id === undefined, {
-    message:
+    error:
       "location and location_id are mutually exclusive: they resolve at different stages, so the result would silently be one or the other",
     path: ["location"],
   })
   .refine((query) => query.radius === undefined || query.location !== undefined || query.location_id !== undefined, {
-    message:
+    error:
       "radius requires location or location_id: a radius with nothing to be a radius of returns a nationwide result the caller believes was scoped",
     path: ["radius"],
   });

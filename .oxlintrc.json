@@ -1,0 +1,104 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // Every finding is an error: a warning is a finding nobody has to act on.
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "promise", "node", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "pedantic": "error",
+    "perf": "error"
+  },
+  "options": {
+    "typeAware": true,
+    "reportUnusedDisableDirectives": "error"
+  },
+  "ignorePatterns": ["dist/**", "build/**", "tests/fixtures/**"],
+  "rules": {
+    // Picked from `style` and `restriction`, which are too contradictory to enable whole.
+    "eslint/no-param-reassign": "error",
+    "eslint/no-var": "error",
+    "eslint/object-shorthand": "error",
+    "eslint/prefer-const": "error",
+    "eslint/prefer-template": "error",
+    "import/no-cycle": "error",
+    "import/no-default-export": "error",
+    "import/no-duplicates": "error",
+    "typescript/consistent-type-definitions": ["error", "type"],
+    "typescript/consistent-type-imports": "error",
+    "typescript/explicit-module-boundary-types": "error",
+    "typescript/no-dynamic-delete": "error",
+    "typescript/no-empty-object-type": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-import-type-side-effects": "error",
+    "typescript/no-invalid-void-type": "error",
+    "typescript/no-namespace": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-require-imports": "error",
+    "typescript/prefer-literal-enum-member": "error",
+    "typescript/prefer-reduce-type-parameter": "error",
+    "typescript/prefer-return-this-type": "error",
+    "typescript/unified-signatures": "error",
+    "typescript/use-unknown-in-catch-callback-variable": "error",
+    "unicorn/prefer-node-protocol": "error",
+
+    // Requests are serialised on purpose (SPEC 2.8): the `Promise.all` this asks for is what the limiter forbids.
+    "eslint/no-await-in-loop": "off",
+    // Size limits. How long a file or function may be is settled in review.
+    "eslint/max-classes-per-file": "off",
+    "eslint/max-lines": "off",
+    "eslint/max-lines-per-function": "off",
+    "import/max-dependencies": "off",
+    // A comment at the end of the line it explains is fine.
+    "eslint/no-inline-comments": "off",
+    // Cheerio's own types are mutable, so nearly every parser signature would fail.
+    "typescript/prefer-readonly-parameter-types": "off",
+    // Guards against callbacks with a surprising second parameter, which the compiler already types here.
+    "unicorn/no-array-callback-reference": "off",
+    // The type-aware `typescript/require-await` covers it.
+    "eslint/require-await": "off",
+    // The compiler checks this, and unlike the rule it sees that a switch is exhaustive.
+    "typescript/consistent-return": "off",
+    // A malformed file is not a type error: `parseReports` exists to say so in words.
+    "unicorn/prefer-type-error": "off",
+
+    // A small helper stays beside its one caller; a whole function moves out.
+    "unicorn/consistent-function-scoping": ["error", { "checkArrowFunctions": false }],
+    // An environment variable set to "" counts as unset.
+    "typescript/strict-boolean-expressions": ["error", { "allowNullableString": true }],
+    "typescript/switch-exhaustiveness-check": ["error", { "considerDefaultExhaustiveForUnions": true }],
+    "vitest/no-standalone-expect": ["error", { "additionalTestBlockFunctions": ["beforeAll"] }],
+    // Vitest's `expect` takes a failure message as its second argument.
+    "vitest/valid-expect": ["error", { "maxArgs": 2 }]
+  },
+  "overrides": [
+    {
+      // stdout is the MCP transport: one stray `console.log` corrupts the stream.
+      "files": ["src/**/*.ts"],
+      "rules": {
+        "eslint/no-console": "error",
+        // Reads prose that mentions "it (" as a test.
+        "vitest/no-commented-out-tests": "off"
+      }
+    },
+    {
+      "files": ["**/*.test.ts", "tests/**/*.ts"],
+      "rules": {
+        // A stub is `async` because the interface it stands in for is.
+        "typescript/require-await": "off",
+        // A helper stays beside the one `describe` that uses it.
+        "unicorn/consistent-function-scoping": "off",
+        // Counts `??`, `&&` in a filter callback and type narrowing as conditionals.
+        "vitest/no-conditional-in-test": "off"
+      }
+    },
+    {
+      // Both tools load their config from a default export.
+      "files": ["*.config.ts"],
+      "rules": {
+        "import/no-default-export": "off",
+        // tsup types `onSuccess` as async.
+        "typescript/require-await": "off"
+      }
+    }
+  ]
+}

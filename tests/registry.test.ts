@@ -3,21 +3,31 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 import { mcpbAssetName } from "../scripts/pack-mcpb.ts";
 import {
   PLACEHOLDER_SHA256,
   SERVER_JSON_PATH,
+  ServerJsonSchema,
   type ServerPackage,
   stampServerJson,
   stamped,
 } from "../scripts/stamp-server-json.ts";
+import { pkg, readJson } from "./manifests.ts";
+import { defined } from "./support.ts";
 
-const server = JSON.parse(readFileSync(SERVER_JSON_PATH, "utf8"));
-const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-const manifest = JSON.parse(readFileSync(new URL("../manifest.json", import.meta.url), "utf8"));
+const server = ServerJsonSchema.parse(readJson("server.json"));
+const manifest = z.object({ display_name: z.string() }).parse(readJson("manifest.json"));
 
-const npmEntry = server.packages.find((entry: { registryType: string }) => entry.registryType === "npm");
-const mcpbEntry = server.packages.find((entry: { registryType: string }) => entry.registryType === "mcpb");
+/** The one entry of a registry file for `registryType`. */
+const entryFor = (registryType: ServerPackage["registryType"], { packages } = server): ServerPackage =>
+  defined(
+    packages.find((entry) => entry.registryType === registryType),
+    `the ${registryType} package`,
+  );
+
+const npmEntry = entryFor("npm");
+const mcpbEntry = entryFor("mcpb");
 
 /**
  * The MCP Registry channel (SPEC 8.7). The registry's own `mcp-publisher
@@ -43,7 +53,7 @@ describe("server.json", () => {
     // version bump rather than a commit — and the casing is inferred from the
     // registry's source, not documented (SPEC 8.7).
     expect(server.name).toBe(pkg.mcpName);
-    expect(server.name).toMatch(/^[a-zA-Z0-9.-]+\/[a-zA-Z0-9._-]+$/);
+    expect(server.name).toMatch(/^[a-zA-Z0-9.-]+\/[a-zA-Z0-9._-]+$/u);
     expect(server.name.split("/")).toHaveLength(2);
   });
 
@@ -77,8 +87,7 @@ describe("server.json", () => {
 
   it("offers exactly the two package channels, both over stdio", () => {
     expect(server.packages).toHaveLength(2);
-    expect(npmEntry).toBeDefined();
-    expect(mcpbEntry).toBeDefined();
+    expect(server.packages).toEqual([npmEntry, mcpbEntry]);
     for (const entry of server.packages) {
       // `transport` is required on every entry, and this server is stdio-only
       // (SPEC 8.2) — there is no remote to advertise.
@@ -88,7 +97,7 @@ describe("server.json", () => {
       // be a second place for the default to drift.
       expect(entry, "registryBaseUrl").not.toHaveProperty("registryBaseUrl");
       expect(entry.version).not.toBe("latest");
-      expect(entry.version).not.toMatch(/[\^~*x><]|\s/);
+      expect(entry.version).not.toMatch(/[\^~*x><]|\s/u);
     }
   });
 
@@ -111,9 +120,9 @@ describe("server.json", () => {
     expect(mcpbEntry.identifier).toBe(
       `${pkg.repository}/releases/download/v${mcpbEntry.version}/${mcpbAssetName(mcpbEntry.version)}`,
     );
-    expect(mcpbEntry.identifier).toMatch(/^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\//);
+    expect(mcpbEntry.identifier).toMatch(/^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\//u);
     expect(mcpbEntry.identifier).toContain("mcp");
-    expect(mcpbEntry.fileSha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(mcpbEntry.fileSha256).toMatch(/^[a-f0-9]{64}$/u);
   });
 
   it("is committed unstamped, so a hash nobody computed can never be published", () => {
@@ -144,7 +153,9 @@ describe("server.json", () => {
  */
 describe("the release stamp", () => {
   const temporary: string[] = [];
-  afterAll(() => temporary.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+  afterAll(() => {
+    for (const dir of temporary) rmSync(dir, { recursive: true, force: true });
+  });
 
   /** A stand-in for the packed bundle, under the name the release uploads. */
   function asset(version: string, contents: string): string {
@@ -161,10 +172,10 @@ describe("the release stamp", () => {
 
     expect(result.version).toBe("9.9.9");
     expect(result.packages.map((entry) => entry.version)).toEqual(["9.9.9", "9.9.9"]);
-    const mcpb = result.packages.find((entry) => entry.registryType === "mcpb")!;
+    const mcpb = entryFor("mcpb", result);
     expect(mcpb.identifier).toBe(`${pkg.repository}/releases/download/v9.9.9/kanzeigen-mcp-9.9.9.mcpb`);
     expect(mcpb.fileSha256).toBe(createHash("sha256").update(readFileSync(path)).digest("hex"));
-    expect(result.packages.find((entry) => entry.registryType === "npm")).not.toHaveProperty("fileSha256");
+    expect(entryFor("npm", result)).not.toHaveProperty("fileSha256");
   });
 
   it("changes nothing else about the file", () => {
@@ -182,7 +193,7 @@ describe("the release stamp", () => {
     const result = stampServerJson({ version: "1.2.3", asset: path, serverJson: target });
 
     expect(JSON.parse(readFileSync(target, "utf8"))).toEqual(result);
-    expect(result.packages.find((entry) => entry.registryType === "mcpb")!.fileSha256) //
+    expect(entryFor("mcpb", result).fileSha256) //
       .toBe(createHash("sha256").update("bundle bytes").digest("hex"));
     // Written back as a file a human can read in a diff, newline included.
     expect(readFileSync(target, "utf8").endsWith("\n")).toBe(true);
@@ -194,7 +205,7 @@ describe("the release stamp", () => {
     // that fails every client's integrity check. Loud at release time instead.
     const path = asset("1.2.3", "bundle bytes");
     expect(() => stampServerJson({ version: "4.5.6", asset: join(path, "..", "absent.mcpb") })) //
-      .toThrow(/absent\.mcpb/);
+      .toThrow(/absent\.mcpb/u);
   });
 
   it("refuses a version the registry would reject", () => {
@@ -203,7 +214,7 @@ describe("the release stamp", () => {
     // a stamp from a malformed release input would quietly repoint `latest`.
     const path = asset("1.2.3", "bundle bytes");
     for (const version of ["latest", "^1.2.3", "1.x", ""]) {
-      expect(() => stampServerJson({ version, asset: path }), version).toThrow(/version/);
+      expect(() => stampServerJson({ version, asset: path }), version).toThrow(/version/u);
     }
   });
 });

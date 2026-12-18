@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { group } from "../capture-group.ts";
 import { ParseError } from "../fetch/errors.ts";
 import { collapse } from "./text.ts";
 
@@ -25,12 +26,12 @@ export const PriceSchema = z.discriminatedUnion("kind", [
 export type Price = z.infer<typeof PriceSchema>;
 
 /** German grouping: `1.999`, `6.850`, and a `,` decimal if the site ever renders one. */
-const AMOUNT = /^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/;
+const AMOUNT = /^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/u;
 
 function amount(text: string): number {
   const parts = AMOUNT.exec(text);
   if (parts === null) throw new ParseError(`unreadable price amount ${JSON.stringify(text)}`);
-  return Number(`${parts[1]!.replaceAll(".", "")}.${parts[2] ?? "0"}`);
+  return Number(`${group(parts, 1).replaceAll(".", "")}.${parts[2] ?? "0"}`);
 }
 
 /**
@@ -47,8 +48,8 @@ export function parsePrice(rendered: string): Price {
   if (text === "Zu verschenken") return { kind: "Giveaway" };
   if (text === "VB") return { kind: "Negotiable" };
   const negotiable = /^(.+) € VB$/u.exec(text);
-  if (negotiable !== null) return { kind: "Negotiable", amount: amount(negotiable[1]!) };
+  if (negotiable !== null) return { kind: "Negotiable", amount: amount(group(negotiable, 1)) };
   const fixed = /^(.+) €$/u.exec(text);
-  if (fixed !== null) return { kind: "Fixed", amount: amount(fixed[1]!) };
+  if (fixed !== null) return { kind: "Fixed", amount: amount(group(fixed, 1)) };
   throw new ParseError(`unreadable price ${JSON.stringify(text)}`);
 }

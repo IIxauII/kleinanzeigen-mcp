@@ -1,32 +1,31 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { beforeEach, describe, expect, it } from "vitest";
+import type { z } from "zod";
 import { isCityDatasetLoaded, loadCityDataset, resetCityDataset, type CityDataset } from "../locations/city-dataset.ts";
 import { createServer } from "../server.ts";
-import { FIND_LOCATION_DESCRIPTION } from "./find-location.ts";
+import { FIND_LOCATION_DESCRIPTION, FindLocationResultSchema } from "./find-location.ts";
+import { defined, structured, textContent } from "../../tests/support.ts";
 
 const BUNDLED = new URL("../../data/cities.json", import.meta.url);
 
 async function connect(readCityDataset?: () => CityDataset): Promise<Client> {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test-client", version: "0.0.0" });
-  await Promise.all([createServer({ readCityDataset }).connect(serverTransport), client.connect(clientTransport)]);
+  await Promise.all([
+    createServer(readCityDataset === undefined ? {} : { readCityDataset }).connect(serverTransport),
+    client.connect(clientTransport),
+  ]);
   return client;
 }
 
 const dataset = () => loadCityDataset(BUNDLED);
 
-type FindLocationResult = {
-  matches: { location_id: number; name: string; slug: string; level: string; state: string }[];
-  count: number;
-  fetched_at: string;
-  stale: boolean;
-  source_url: string | null;
-};
+type FindLocationResult = z.infer<typeof FindLocationResultSchema>;
 
 async function findLocation(client: Client, query: string): Promise<FindLocationResult> {
   const result = await client.callTool({ name: "find_location", arguments: { query } });
   expect(result.isError).toBeFalsy();
-  return result.structuredContent as FindLocationResult;
+  return structured(FindLocationResultSchema, result);
 }
 
 describe("find_location over MCP", () => {
@@ -34,10 +33,12 @@ describe("find_location over MCP", () => {
 
   it("is listed with the spec's description", async () => {
     const { tools } = await (await connect(dataset)).listTools();
-    const tool = tools.find((candidate) => candidate.name === "find_location");
-    expect(tool).toBeDefined();
-    expect(tool!.description).toBe(FIND_LOCATION_DESCRIPTION);
-    expect(tool!.inputSchema.properties).toHaveProperty("query");
+    const tool = defined(
+      tools.find((candidate) => candidate.name === "find_location"),
+      "find_location",
+    );
+    expect(tool.description).toBe(FIND_LOCATION_DESCRIPTION);
+    expect(tool.inputSchema.properties).toHaveProperty("query");
   });
 
   it("does not touch the bundled dataset until the first call", async () => {
@@ -92,7 +93,7 @@ describe("find_location over MCP", () => {
     const client = await connect(dataset);
     for (const query of ["Füssen", "Fuessen"]) {
       const result = await findLocation(client, query);
-      expect(result.matches.map((match) => match.location_id).sort()).toEqual([9747, 9915]);
+      expect(result.matches.map((match) => match.location_id).toSorted((a, b) => a - b)).toEqual([9747, 9915]);
     }
 
     // The expansion runs one way only. `Fussen` strips a mark and so reaches
@@ -125,8 +126,7 @@ describe("find_location over MCP", () => {
   it("also serialises the result as text content", async () => {
     const client = await connect(dataset);
     const result = await client.callTool({ name: "find_location", arguments: { query: "Köln" } });
-    const content = result.content as { type: string; text: string }[];
-    expect(JSON.parse(content[0]!.text)).toEqual(result.structuredContent);
+    expect(textContent(result)).toEqual(result.structuredContent);
   });
 
   it("refuses a call with no query", async () => {

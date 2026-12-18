@@ -15,7 +15,7 @@
 export function normaliseUrl(url: string): string {
   const parsed = new URL(url);
   parsed.hash = "";
-  const query = parsed.search.replace(/^\?/, "");
+  const query = parsed.search.replace(/^\?/u, "");
   if (query === "") {
     parsed.search = "";
     return parsed.toString();

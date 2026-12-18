@@ -1,4 +1,5 @@
 import * as cheerio from "cheerio";
+import { group } from "../capture-group.ts";
 import { text, type Selection } from "../dom.ts";
 import { ParseError } from "../fetch/errors.ts";
 import { log } from "../logging.ts";
@@ -55,8 +56,8 @@ function canonical($: cheerio.CheerioAPI): {
 function parseLocality(rendered: string): { postcode: string | null; location_name: string | null } {
   const parts = /\b(\d{5})\s+(.+)$/u.exec(collapse(rendered));
   if (parts === null) return { postcode: null, location_name: null };
-  const names = parts[2]!.split(" - ");
-  return { postcode: parts[1]!, location_name: collapse(names[names.length - 1]!) || null };
+  const names = group(parts, 2).split(" - ");
+  return { postcode: group(parts, 1), location_name: collapse(names.at(-1) ?? "") || null };
 }
 
 /**
@@ -114,7 +115,7 @@ function price(init: ViewAdInit, rendered: string): Price {
 function posted(rendered: string): PostingDate {
   const date = /\b(\d{2}\.\d{2}\.\d{4})\b/u.exec(collapse(rendered));
   if (date === null) throw new ParseError(`no posting date in ${JSON.stringify(collapse(rendered))}`);
-  return parsePostingDate(date[1]!);
+  return parsePostingDate(group(date, 1));
 }
 
 /**

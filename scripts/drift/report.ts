@@ -9,6 +9,9 @@
  * (SPEC 7, `docs/maintenance.md`).
  */
 
+import { z } from "zod";
+import { isRecord } from "../../src/record.ts";
+
 /** Both bundled datasets, in the order a run reports them. */
 export const DATASET_NAMES = ["categories", "locations"] as const;
 
@@ -67,8 +70,8 @@ export function reportFor(
   live: LiveDataset,
 ): DatasetReport {
   const counts = { bundled_count: bundled.size, live_count: live.ids.size };
-  const added = [...live.ids].filter((id) => !bundled.has(id)).sort(ascending);
-  const removed = [...bundled.keys()].filter((id) => !live.ids.has(id)).sort(ascending);
+  const added = [...live.ids].filter((id) => !bundled.has(id)).toSorted(ascending);
+  const removed = [...bundled.keys()].filter((id) => !live.ids.has(id)).toSorted(ascending);
   const renamed: Rename[] = [];
   for (const [id, name] of live.names ?? new Map<number, string>()) {
     const was = bundled.get(id);
@@ -80,6 +83,48 @@ export function reportFor(
     return { dataset, outcome: "clean", ...counts };
   }
   return { dataset, outcome: "drifted", ...counts, added, removed, renamed };
+}
+
+const CountsSchema = z.object({ bundled_count: z.number(), live_count: z.number() });
+const ChangesSchema = z.object({
+  added: z.array(z.number()),
+  removed: z.array(z.number()),
+  renamed: z.array(z.object({ id: z.number(), from: z.string(), to: z.string() })),
+});
+const MessageSchema = z.object({ message: z.string() });
+
+/** The fields `schema` names, or `complaint` in place of zod's own account of what is missing. */
+function read<T>(schema: z.ZodType<T>, entry: unknown, complaint: string): T {
+  const result = schema.safeParse(entry);
+  if (!result.success) throw new Error(complaint, { cause: result.error });
+  return result.data;
+}
+
+function readReport(entry: unknown, index: number): DatasetReport {
+  const where = `not a drift report: entry ${index}`;
+  const stated = isRecord(entry) ? entry : {};
+  const dataset = DATASET_NAMES.find((name) => name === stated["dataset"]);
+  if (dataset === undefined) throw new Error(`${where} names no known dataset`);
+
+  switch (stated["outcome"]) {
+    case "clean":
+      return { dataset, outcome: "clean", ...read(CountsSchema, stated, `${where} is missing its counts`) };
+    case "drifted":
+      return {
+        dataset,
+        outcome: "drifted",
+        ...read(CountsSchema, stated, `${where} is missing its counts`),
+        ...read(ChangesSchema, stated, `${where} is drifted without saying what changed`),
+      };
+    case "unavailable":
+      return {
+        dataset,
+        outcome: "unavailable",
+        ...read(MessageSchema, stated, `${where} is unavailable without a reason`),
+      };
+    default:
+      throw new Error(`${where} has no known outcome`);
+  }
 }
 
 /**
@@ -95,38 +140,7 @@ export function parseReports(json: string): DatasetReport[] {
   if (!Array.isArray(parsed) || parsed.length === 0) {
     throw new Error("not a drift report: expected a non-empty array");
   }
-  return parsed.map((entry, index) => {
-    const where = `not a drift report: entry ${index}`;
-    const report = entry as Partial<DatasetReport>;
-    if (!DATASET_NAMES.includes(report?.dataset as DatasetName)) {
-      throw new Error(`${where} names no known dataset`);
-    }
-    const counted = (): void => {
-      const { bundled_count, live_count } = report as { bundled_count?: unknown; live_count?: unknown };
-      if (typeof bundled_count !== "number" || typeof live_count !== "number") {
-        throw new Error(`${where} is missing its counts`);
-      }
-    };
-    switch (report.outcome) {
-      case "clean":
-        counted();
-        break;
-      case "drifted": {
-        counted();
-        const { added, removed, renamed } = report;
-        if (!Array.isArray(added) || !Array.isArray(removed) || !Array.isArray(renamed)) {
-          throw new Error(`${where} is drifted without saying what changed`);
-        }
-        break;
-      }
-      case "unavailable":
-        if (typeof report.message !== "string") throw new Error(`${where} is unavailable without a reason`);
-        break;
-      default:
-        throw new Error(`${where} has no known outcome`);
-    }
-    return report as DatasetReport;
-  });
+  return parsed.map(readReport);
 }
 
 /** Reports a leg that never produced readable bytes, which is not the same as a clean dataset. */

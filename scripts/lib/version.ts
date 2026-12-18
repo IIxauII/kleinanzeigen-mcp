@@ -1,5 +1,5 @@
 /** A specific version, never a range and never `latest` — both are rejected. */
-const PUBLISHABLE_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+const PUBLISHABLE_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u;
 
 /**
  * Refuse a version no release channel would take, before anything touches the

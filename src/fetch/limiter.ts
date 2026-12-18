@@ -49,7 +49,7 @@ export function createLimiter(gapMs: number): Limiter {
       });
       // The chain must survive a rejected request, or one failure would release
       // every queued request at once.
-      tail = run.catch(() => undefined);
+      tail = run.catch(() => {});
       return run;
     },
   };

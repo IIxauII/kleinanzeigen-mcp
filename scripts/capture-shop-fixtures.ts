@@ -30,8 +30,10 @@
 import * as cheerio from "cheerio";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { z } from "zod";
 import { DIRECTORY_PAGE_SIZE, directoryRequest } from "../src/shop/directory-request.ts";
 import { islandName } from "../src/shop/island-props.ts";
+import { list, record } from "../src/shop/read.ts";
 import { shopAdsRequest, shopPageUrl, SHOP_PAGE_SIZE } from "../src/shop/shop-request.ts";
 import { raw, rawPost } from "./capture-raw.ts";
 import { redactor } from "./redact.ts";
@@ -114,15 +116,15 @@ function redactAd(field: Field, redact: Redact, index: number): void {
 
 type Pair = [number, unknown];
 
-const value = (pair: unknown): unknown => (pair as Pair)[1];
+const value = (wrapped: unknown): unknown => list(wrapped, "an island value")[1];
 
-const asRecord = (pair: unknown): Record<string, unknown> => value(pair) as Record<string, unknown>;
+const asRecord = (wrapped: unknown): Record<string, unknown> => record(value(wrapped), "an island value");
 
 /** A pair holding a value, which is how everything but an array is spelled. */
 const pair = (value_: unknown): Pair => [0, value_];
 
 /** `[0]` — a pair with nothing in it — is how the page spells a value it does not have. */
-const present = (pair: unknown): boolean => pair !== undefined && value(pair) !== undefined;
+const present = (field: unknown): boolean => field !== undefined && value(field) !== undefined;
 
 function islandField(ad: Record<string, unknown>): Field {
   return {
@@ -141,7 +143,7 @@ function redactIsland(name: string, props: Record<string, unknown>, redact: Reda
     if (present(props["brandName"])) props["brandName"] = pair(redact.shopSlug(0));
     if (present(props["sellerId"])) props["sellerId"] = pair(Number(redact.userId(0)));
     if (present(props["storeId"])) props["storeId"] = pair(redact.storeId(0));
-    const about = props["about"] === undefined ? undefined : asRecord(props["about"]);
+    const about = present(props["about"]) ? asRecord(props["about"]) : undefined;
     if (about !== undefined) {
       if (about["description"] !== undefined) about["description"] = pair(redact.body(0));
       if (about["summary"] !== undefined) about["summary"] = pair(redact.short());
@@ -154,7 +156,7 @@ function redactIsland(name: string, props: Record<string, unknown>, redact: Reda
     // `null` is the shape a slug that names no shop produces, and the fixture
     // that carries it is the point of that capture.
     if (initialAds !== undefined && value(initialAds) !== null) {
-      const ads = value(asRecord(initialAds)["ads"]) as unknown[];
+      const ads = list(value(asRecord(initialAds)["ads"]), "initialAds.ads");
       for (const [index, ad] of ads.entries()) redactAd(islandField(asRecord(ad)), redact, index);
     }
     return props;
@@ -194,10 +196,10 @@ function minimiseShopPage(body: string, name: string): string {
     // The parser's own reading of which island this is, imported rather than
     // repeated (SPEC 8.6).
     const island = islandName(opts);
-    if (island === null || !ISLANDS.includes(island as (typeof ISLANDS)[number])) continue;
+    if (island === null || !ISLANDS.some((known) => known === island)) continue;
     const props = node.attr("props");
     if (props === undefined) throw new Error(`${name}: the ${island} island carries no props`);
-    const redacted = redactIsland(island, JSON.parse(props) as Record<string, unknown>, redact);
+    const redacted = redactIsland(island, record(JSON.parse(props), `the ${island} island's props`), redact);
     kept.push(
       `    <astro-island opts="${escapeAttribute(opts)}" component-export="default" ` +
         `props="${escapeAttribute(JSON.stringify(redacted))}"></astro-island>`,
@@ -222,6 +224,12 @@ ${kept.join("\n")}
 // The RPC: a flat index table, where every value is addressed by its position.
 // ---------------------------------------------------------------------------
 
+/** One object of the index table: each key names the slot its value sits in. */
+const SlotsSchema = z.record(z.string(), z.number().int());
+
+/** One array of it: the slots of its elements. */
+const ReferencesSchema = z.array(z.number().int());
+
 /**
  * The RPC payload, redacted **at its indices**.
  *
@@ -232,14 +240,15 @@ ${kept.join("\n")}
  * the site gave them the same one.
  */
 function minimiseShopAds(body: string, name: string): string {
-  const values = JSON.parse(body) as unknown[];
+  const values = list(JSON.parse(body), `${name}'s payload`);
   const redact = redactor();
   const rewritten = new Set<number>();
-  const root = values[0] as Record<string, number>;
-  const ads = values[root["ads"]!] as number[];
+  const adsSlot = SlotsSchema.parse(values[0])["ads"];
+  if (adsSlot === undefined) throw new Error(`${name}: the payload names no ads`);
+  const ads = ReferencesSchema.parse(values[adsSlot]);
 
   for (const [index, reference] of ads.entries()) {
-    const ad = values[reference] as Record<string, number>;
+    const ad = SlotsSchema.parse(values[reference]);
     redactAd(
       {
         get: (key) => (ad[key] === undefined ? undefined : values[ad[key]]),
@@ -266,13 +275,12 @@ function minimiseShopAds(body: string, name: string): string {
  * and they are the two numbers the fixtures exist to pin.
  */
 function minimiseDirectory(body: string, name: string): string {
-  const values = JSON.parse(body) as unknown[];
+  const values = list(JSON.parse(body), `${name}'s payload`);
   const redact = redactor();
   const rewritten = new Set<number>();
-  const root = values[0] as Record<string, number>;
-  const cardsSlot = root["brandingCards"];
+  const cardsSlot = SlotsSchema.parse(values[0])["brandingCards"];
   if (cardsSlot === undefined) throw new Error(`${name}: the payload names no brandingCards`);
-  const cards = values[cardsSlot] as number[];
+  const cards = ReferencesSchema.parse(values[cardsSlot]);
 
   const set = (card: Record<string, number>, key: string, held: unknown): void => {
     const slot = card[key];
@@ -282,9 +290,10 @@ function minimiseDirectory(body: string, name: string): string {
   };
 
   for (const [index, reference] of cards.entries()) {
-    const card = values[reference] as Record<string, number>;
+    const card = SlotsSchema.parse(values[reference]);
     set(card, "title", redact.shopName(index));
-    set(card, "location", redact.place(String(values[card["location"]!])));
+    const location = card["location"];
+    if (location !== undefined) set(card, "location", redact.place(String(values[location])));
     // The `/pro/` prefix stays: it is the shape the parser strips, and a
     // fixture without it would not exercise the strip.
     set(card, "urlExtension", `/pro/${redact.shopSlug(index)}`);

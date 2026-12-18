@@ -11,10 +11,10 @@ import { log } from "../logging.ts";
  * retry it (SPEC 6.3). A block never reaches here as an empty list: it is an
  * operational failure, by §5.4.
  */
-export function toolResult<T extends object>(value: T): CallToolResult {
+export function toolResult(value: object): CallToolResult {
   return {
     content: [{ type: "text" as const, text: JSON.stringify(value) }],
-    structuredContent: value as Record<string, unknown>,
+    structuredContent: value,
   };
 }
 

@@ -17,6 +17,14 @@ const AD_IDS = {
   "listing-giveaway-veiled": "3400000004",
 } as const;
 
+const NAMES = [
+  "listing-private-offer",
+  "listing-commercial",
+  "listing-wanted",
+  "listing-unpriced",
+  "listing-giveaway-veiled",
+] as const satisfies readonly (keyof typeof AD_IDS)[];
+
 function parse(name: keyof typeof AD_IDS, body = fixture(name)): Listing {
   const ad_id = AD_IDS[name];
   const result = parseListingPage(body, { finalUrl: listingUrl(ad_id), ad_id });
@@ -47,7 +55,7 @@ describe("one listing, read off its detail page", () => {
   it("reads the posting date at day precision, which is all this surface has", () => {
     // The same listing is minute-precise in a search results page. The
     // discriminant is what keeps `18.08.2026` from claiming midnight (SPEC 3.2).
-    for (const name of Object.keys(AD_IDS) as (keyof typeof AD_IDS)[]) {
+    for (const name of NAMES) {
       expect(parse(name).posted.precision).toBe("day");
     }
   });
@@ -152,7 +160,7 @@ describe("the listing states", () => {
     // Active is observable only as the absence of everything else, and a
     // public page carries no reserved field at all (SPEC 3.4).
     const flags = parse("listing-private-offer").flags;
-    expect(Object.keys(flags).sort()).toEqual(["deleted_veil", "expired", "paused"]);
+    expect(Object.keys(flags).toSorted()).toEqual(["deleted_veil", "expired", "paused"]);
   });
 
   it("never reads the sold label as a status", () => {
@@ -234,9 +242,9 @@ describe("the ids in the URL", () => {
   });
 
   it("agrees with the category the init states, which is a second source for it", () => {
-    for (const [name, ad_id] of Object.entries(AD_IDS) as [keyof typeof AD_IDS, string][]) {
+    for (const name of NAMES) {
       const stated = /adL2CategoryId: '(\d+)'/u.exec(fixture(name));
-      expect(String(parse(name).category_id), `${name} (${ad_id})`).toBe(stated?.[1]);
+      expect(String(parse(name).category_id), `${name} (${AD_IDS[name]})`).toBe(stated?.[1]);
     }
   });
 });

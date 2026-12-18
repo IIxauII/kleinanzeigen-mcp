@@ -1,5 +1,6 @@
 import type * as cheerio from "cheerio";
 import { ParseError } from "../fetch/errors.ts";
+import { isRecord } from "../record.ts";
 
 /**
  * **The second of the three decoders** (SPEC 5.1).
@@ -36,8 +37,7 @@ export function islandName(opts: string | undefined): string | null {
   if (opts === undefined) return null;
   try {
     const parsed: unknown = JSON.parse(opts);
-    const name = (parsed as { name?: unknown }).name;
-    return typeof name === "string" ? name : null;
+    return isRecord(parsed) && typeof parsed["name"] === "string" ? parsed["name"] : null;
   } catch {
     return null;
   }
@@ -47,7 +47,8 @@ function decodePair(pair: unknown, path: string): unknown {
   if (!Array.isArray(pair)) {
     throw new ParseError(`island props at ${path} are not a [type, value] pair`);
   }
-  const [type, value] = pair as [unknown, unknown];
+  const slots: unknown[] = pair;
+  const [type, value] = slots;
   if (type === ARRAY) {
     if (!Array.isArray(value)) throw new ParseError(`island props at ${path} say array and are not one`);
     return value.map((element, index) => decodePair(element, `${path}[${index}]`));
@@ -73,9 +74,7 @@ export function decodeIslandProps(raw: string, island: string): Record<string, u
   } catch {
     throw new ParseError(`the ${island} island's props are not JSON`);
   }
-  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new ParseError(`the ${island} island's props are not an object`);
-  }
+  if (!isRecord(parsed)) throw new ParseError(`the ${island} island's props are not an object`);
   const props: Record<string, unknown> = {};
   for (const [key, pair] of Object.entries(parsed)) props[key] = decodePair(pair, `${island}.${key}`);
   return props;

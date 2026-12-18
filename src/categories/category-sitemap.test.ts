@@ -40,7 +40,7 @@ describe("the categories sitemap", () => {
     // A whole-index regeneration marker, not a taxonomy-change signal: nothing
     // may be conditioned on it (SPEC 7).
     const stamped = xml();
-    const unstamped = stamped.replace(/\s*<lastmod>[^<]*<\/lastmod>/g, "");
+    const unstamped = stamped.replaceAll(/\s*<lastmod>[^<]*<\/lastmod>/gu, "");
     expect(stamped).toContain("<lastmod>");
     expect(unstamped).not.toContain("<lastmod>");
     expect(parseCategorySitemap(unstamped)).toEqual(parseCategorySitemap(stamped));
@@ -61,6 +61,6 @@ describe("the categories sitemap", () => {
 
   it("refuses a repeated category id, which would understate the id set", () => {
     const repeated = xml().replace("/s-fahrraeder/c217", "/s-autos/c216");
-    expect(() => parseCategorySitemap(repeated)).toThrow(/repeated/);
+    expect(() => parseCategorySitemap(repeated)).toThrow(/repeated/u);
   });
 });

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { POLL_INTERVAL_MS, awaitNpmVersion, npmVersionUrl } from "../scripts/await-npm-version.ts";
 import {
   LOGIN_ARGS,
@@ -11,12 +12,13 @@ import {
   type RunPublisher,
   publishToRegistry,
 } from "../scripts/publish-registry.ts";
-import { PLACEHOLDER_SHA256, type ServerJson, stamped } from "../scripts/stamp-server-json.ts";
+import { PLACEHOLDER_SHA256, ServerJsonSchema, stamped } from "../scripts/stamp-server-json.ts";
 import { VERSION_SITES, stampVersion, stampedSource } from "../scripts/stamp-version.ts";
+import { McpJsonSchema, pkg, VersionedSchema } from "./manifests.ts";
+import { defined } from "./support.ts";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path: string): string => readFileSync(new URL(path, ROOT), "utf8");
-const pkg = JSON.parse(read("package.json"));
 
 /**
  * The four files the release rewrites that no other tool owns.
@@ -31,7 +33,9 @@ const pkg = JSON.parse(read("package.json"));
  */
 describe("the version stamp", () => {
   const temporary: string[] = [];
-  afterAll(() => temporary.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+  afterAll(() => {
+    for (const dir of temporary) rmSync(dir, { recursive: true, force: true });
+  });
 
   /** The four real files, copied into a workspace of their own. */
   function checkout(): string {
@@ -46,12 +50,13 @@ describe("the version stamp", () => {
   }
 
   /** …and what the stamp made of them. */
-  function stampCopy(version: string): Record<string, string> {
+  function stampCopy(version: string): (path: string) => string {
     const workspace = checkout();
     stampVersion(version, workspace);
-    return Object.fromEntries(
+    const contents = new Map(
       VERSION_SITES.map((site) => [site.path, readFileSync(join(workspace, site.path), "utf8")]),
     );
+    return (path) => defined(contents.get(path), path);
   }
 
   it("covers every file SPEC 8.7 commits back that npm does not write itself", () => {
@@ -66,12 +71,12 @@ describe("the version stamp", () => {
   it("moves all four to the release's version", () => {
     const stampedTree = stampCopy("9.9.9");
 
-    expect(stampedTree["src/version.ts"]).toContain('export const VERSION = "9.9.9";');
-    expect(JSON.parse(stampedTree["manifest.json"]!).version).toBe("9.9.9");
-    expect(JSON.parse(stampedTree["plugin/.claude-plugin/plugin.json"]!).version).toBe("9.9.9");
+    expect(stampedTree("src/version.ts")).toContain('export const VERSION = "9.9.9";');
+    expect(VersionedSchema.parse(JSON.parse(stampedTree("manifest.json"))).version).toBe("9.9.9");
+    expect(VersionedSchema.parse(JSON.parse(stampedTree("plugin/.claude-plugin/plugin.json"))).version).toBe("9.9.9");
     // The pin the plugin ships against: `npx -y kanzeigen-mcp@<version>`,
     // exact and never floating (SPEC 8.8).
-    expect(JSON.parse(stampedTree["plugin/.mcp.json"]!).mcpServers.kleinanzeigen.args) //
+    expect(McpJsonSchema.parse(JSON.parse(stampedTree("plugin/.mcp.json"))).mcpServers.kleinanzeigen.args) //
       .toEqual(["-y", "kanzeigen-mcp@9.9.9"]);
   });
 
@@ -82,7 +87,7 @@ describe("the version stamp", () => {
     // worth asserting rather than assuming.
     const stampedTree = stampCopy("9.9.9");
     for (const site of VERSION_SITES) {
-      expect(stampedTree[site.path]!.replaceAll("9.9.9", pkg.version), site.path).toBe(read(site.path));
+      expect(stampedTree(site.path).replaceAll("9.9.9", pkg.version), site.path).toBe(read(site.path));
     }
   });
 
@@ -103,18 +108,20 @@ describe("the version stamp", () => {
     // registry marks a version it cannot parse `latest` even when it sorts
     // earlier (SPEC 8.7).
     for (const version of ["latest", "^1.2.3", "1.x", ""]) {
-      expect(() => stampedSource(VERSION_SITES[0]!, read("src/version.ts"), version), version).toThrow(/version/u);
+      expect(() => stampedSource(defined(VERSION_SITES[0]), read("src/version.ts"), version), version).toThrow(
+        /version/u,
+      );
     }
   });
 
   it("is idempotent, so a re-run of a half-finished release is not a second edit", () => {
     const once = stampCopy("9.9.9");
     const workspace = checkout();
-    for (const site of VERSION_SITES) writeFileSync(join(workspace, site.path), once[site.path]!);
+    for (const site of VERSION_SITES) writeFileSync(join(workspace, site.path), once(site.path));
     stampVersion("9.9.9", workspace);
 
     for (const site of VERSION_SITES) {
-      expect(readFileSync(join(workspace, site.path), "utf8"), site.path).toBe(once[site.path]);
+      expect(readFileSync(join(workspace, site.path), "utf8"), site.path).toBe(once(site.path));
     }
   });
 });
@@ -129,13 +136,19 @@ describe("the version stamp", () => {
  * absence of the two things that would quietly weaken it — a skippable gate and
  * an npm token.
  */
+const ReleaseConfigSchema = z.object({
+  branches: z.array(z.string()),
+  tagFormat: z.string(),
+  plugins: z.array(z.union([z.string(), z.tuple([z.string(), z.record(z.string(), z.unknown())])])),
+});
+
 describe("the release configuration", () => {
   const source = read(".releaserc.json");
-  const config = JSON.parse(source);
+  const config = ReleaseConfigSchema.parse(JSON.parse(source));
 
   /** Every plugin as `[name, options]`, whether or not it was written that way. */
-  const plugins: [string, Record<string, unknown>][] = config.plugins.map((entry: unknown) =>
-    Array.isArray(entry) ? (entry as [string, Record<string, unknown>]) : [entry as string, {}],
+  const plugins = config.plugins.map((entry): [string, Record<string, unknown>] =>
+    typeof entry === "string" ? [entry, {}] : entry,
   );
 
   /** Where a plugin sits in the run order — by name, and by the step it configures. */
@@ -159,9 +172,9 @@ describe("the release configuration", () => {
     // `tagFormat` would point the listing at a tag that does not exist, and the
     // failure would be the registry's rather than a test's (`docs/maintenance.md`).
     expect(config.tagFormat).toBe("v${version}");
-    const server: ServerJson = JSON.parse(read("server.json"));
-    const mcpb = stamped(server, "9.9.9", PLACEHOLDER_SHA256) //
-      .packages.find((entry) => entry.registryType === "mcpb")!;
+    const server = ServerJsonSchema.parse(JSON.parse(read("server.json")));
+    const { packages } = stamped(server, "9.9.9", PLACEHOLDER_SHA256);
+    const mcpb = defined(packages.find((entry) => entry.registryType === "mcpb"));
     expect(mcpb.identifier).toContain("/download/v9.9.9/");
   });
 
@@ -396,15 +409,14 @@ describe("the npm propagation wait", () => {
    */
   function answers(...queue: (Response | Error)[]): typeof fetch & { urls: string[] } {
     const urls: string[] = [];
-    const impl = (async (input: string | URL | Request) => {
-      urls.push(String(input));
-      const next = queue.length > 1 ? queue.shift()! : queue[0];
+    const impl = async (input: string | URL | Request): Promise<Response> => {
+      urls.push(input instanceof Request ? input.url : String(input));
+      const next = queue.length > 1 ? queue.shift() : queue[0];
       if (next === undefined) throw new Error("nothing queued");
       if (next instanceof Error) throw next;
       return next.clone();
-    }) as typeof fetch & { urls: string[] };
-    impl.urls = urls;
-    return impl;
+    };
+    return Object.assign(impl, { urls });
   }
 
   const quiet = (): void => {};
@@ -449,6 +461,8 @@ describe("the npm propagation wait", () => {
     const fetchImpl = answers(status(404));
 
     const settled = awaitNpmVersion("9.9.9", { fetchImpl, timeoutMs: 4 * POLL_INTERVAL_MS, onAttempt: quiet });
+    // Awaited below: the assertion has to be listening before the clock moves.
+    // oxlint-disable-next-line vitest/valid-expect
     const refused = expect(settled).rejects.toThrow(/9\.9\.9/u);
     await vi.advanceTimersByTimeAsync(4 * POLL_INTERVAL_MS);
 
@@ -527,7 +541,7 @@ describe("the registry publish", () => {
         run.invocations.push(args.join(" "));
         if (args[0] === "login") return login;
         run.published += 1;
-        return publishes.length > 1 ? publishes.shift()! : publishes[0]!;
+        return defined(publishes.length > 1 ? publishes.shift() : publishes[0], "a queued publish");
       },
       { invocations: [] as string[], published: 0 },
     );

@@ -51,6 +51,8 @@ const LOREM =
 const TRACKED_ID = /((?:partner)?adid=)(\d+)/giu;
 
 /** Stable per page, so the same real place keeps one stand-in inside one fixture. */
+// The inferred object is the type: spelling it out would list every stand-in twice.
+// oxlint-disable-next-line typescript/explicit-module-boundary-types
 export function redactor() {
   const places = new Map<string, string>();
   const shops = new Map<string, string>();
@@ -70,7 +72,8 @@ export function redactor() {
     place(real: string): string {
       const known = places.get(real);
       if (known !== undefined) return known;
-      const standIn = PLACES[places.size % PLACES.length]!;
+      const standIn = PLACES[places.size % PLACES.length];
+      if (standIn === undefined) throw new Error("there are no stand-in places to draw from");
       places.set(real, standIn);
       return standIn;
     },
@@ -91,7 +94,7 @@ export function redactor() {
      * both without the caller having to know that.
      */
     gaevent(value: string): string {
-      return value.replace(TRACKED_ID, (_match, key: string, real: string) => {
+      return value.replaceAll(TRACKED_ID, (_match, key: string, real: string) => {
         const known = trackedIds.get(real);
         if (known !== undefined) return `${key}${known}`;
         const standIn = partnerAdId(trackedIds.size);

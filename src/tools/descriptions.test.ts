@@ -1,5 +1,6 @@
 import { Client, InMemoryTransport, type Tool } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
+import { group } from "../capture-group.ts";
 import { createServer } from "../server.ts";
 import { spec, specSection } from "../spec-section.ts";
 import { FIND_CATEGORY_DESCRIPTION } from "./find-category.ts";
@@ -8,6 +9,7 @@ import { FIND_SHOP_DESCRIPTION } from "./find-shop.ts";
 import { GET_LISTING_DESCRIPTION } from "./get-listing.ts";
 import { GET_SHOP_DESCRIPTION } from "./get-shop.ts";
 import { SEARCH_LISTINGS_DESCRIPTION } from "./search-listings.ts";
+import { defined } from "../../tests/support.ts";
 
 // `spec()` is the whole file: §4.1–§4.5 are matched across sections, while the
 // §4.6 pins below take the one section through `specSection`.
@@ -21,9 +23,9 @@ import { SEARCH_LISTINGS_DESCRIPTION } from "./search-listings.ts";
 
 /** §4.4 lists both resolvers under one fence, each indented beneath its name. */
 function resolverDescriptionInSpec(tool: string): string {
-  const block = new RegExp(`^${tool}\\n((?:  .*\\n)+)`, "m").exec(spec());
+  const block = new RegExp(`^${tool}\\n((?:  .*\\n)+)`, "mu").exec(spec());
   if (block === null) throw new Error(`SPEC 4.4 no longer describes ${tool}`);
-  return block[1]!
+  return group(block, 1)
     .split("\n")
     .filter((line) => line !== "")
     .map((line) => line.slice(2))
@@ -39,9 +41,9 @@ function descriptionInSpec(section: string, tool: string): string {
     "u",
   ).exec(spec());
   if (body === null) throw new Error(`SPEC ${section} no longer describes ${tool}`);
-  const block = /\*\*Description\*\*\n\n```\n([\s\S]*?)\n```/u.exec(body[1]!);
+  const block = /\*\*Description\*\*\n\n```\n([\s\S]*?)\n```/u.exec(group(body, 1));
   if (block === null) throw new Error(`SPEC ${section} no longer gives a description block`);
-  return block[1]!;
+  return group(block, 1);
 }
 
 describe("the tool descriptions", () => {
@@ -79,11 +81,11 @@ function annotationsInSpec(): Map<string, SpecAnnotations> {
   const cell = (text: string): string => text.replaceAll("*", "").replaceAll("`", "").trim();
   const rows = specSection("4.6").matchAll(/^\| `(\w+)` \|([^|]+)\|([^|]+)\|([^|]+)\|$/gmu);
   const table = new Map<string, SpecAnnotations>();
-  for (const [, tool, title, readOnly, openWorld] of rows) {
-    table.set(tool!, {
-      title: cell(title!),
-      readOnlyHint: cell(readOnly!) === "true",
-      openWorldHint: cell(openWorld!) === "true",
+  for (const row of rows) {
+    table.set(group(row, 1), {
+      title: cell(group(row, 2)),
+      readOnlyHint: cell(group(row, 3)) === "true",
+      openWorldHint: cell(group(row, 4)) === "true",
     });
   }
   if (table.size !== 6) throw new Error(`SPEC 4.6 no longer tables six tools, got ${table.size}`);
@@ -104,9 +106,12 @@ describe("the tool annotations", () => {
     const table = annotationsInSpec();
     // The set, not the order: which six tools the table covers is the claim,
     // and registration order is already pinned by `tests/stdio-server.test.ts`.
-    expect(tools.map((tool) => tool.name).sort()).toEqual([...table.keys()].sort());
+    expect(tools.map((tool) => tool.name).toSorted()).toEqual([...table.keys()].toSorted());
     for (const [name, expected] of table) {
-      const tool = tools.find((candidate) => candidate.name === name)!;
+      const tool = defined(
+        tools.find((candidate) => candidate.name === name),
+        name,
+      );
       expect({
         title: tool.title,
         readOnlyHint: tool.annotations?.readOnlyHint,
@@ -127,7 +132,7 @@ describe("the tool annotations", () => {
    */
   it("carry those two hints and nothing else — no omitted hint, no annotations.title", async () => {
     for (const tool of await listedTools()) {
-      expect(Object.keys(tool.annotations ?? {}).sort()).toEqual(["openWorldHint", "readOnlyHint"]);
+      expect(Object.keys(tool.annotations ?? {}).toSorted()).toEqual(["openWorldHint", "readOnlyHint"]);
     }
   });
 

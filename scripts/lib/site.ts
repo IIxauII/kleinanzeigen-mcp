@@ -61,7 +61,11 @@ export function createGet({ gapMs = REQUEST_GAP_MS, fetchImpl = fetch, onRequest
 
   return async (url) => {
     const wait = lastRequestAt + gapMs - Date.now();
-    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    if (wait > 0) {
+      await new Promise((resolve) => {
+        setTimeout(resolve, wait);
+      });
+    }
     lastRequestAt = Date.now();
 
     let response: Response;

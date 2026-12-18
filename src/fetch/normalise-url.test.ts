@@ -28,7 +28,7 @@ describe("cache-key normalisation", () => {
   });
 
   it("refuses a string that is not a URL", () => {
-    expect(() => normaliseUrl("/s-fahrrad/k0")).toThrow();
+    expect(() => normaliseUrl("/s-fahrrad/k0")).toThrow(TypeError);
   });
 });
 

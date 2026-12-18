@@ -27,7 +27,7 @@
  * (SPEC 7).
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import type { CityDatasetFile } from "../src/locations/city-dataset.ts";
+import { CityDatasetFileSchema, type CityDatasetFile } from "../src/locations/city-dataset.ts";
 import { readCitySitemap, readKatalog, slugFromName, type Place } from "./lib/locations.ts";
 import { CITIES_SITEMAP_URL, createGet, KATALOG_URL, note } from "./lib/site.ts";
 
@@ -114,7 +114,7 @@ function reportDrift(file: CityDatasetFile): void {
     note("no dataset was committed yet, so there is nothing to diff against");
     return;
   }
-  const previous: CityDatasetFile = JSON.parse(readFileSync(OUTPUT, "utf8"));
+  const previous = CityDatasetFileSchema.parse(JSON.parse(readFileSync(OUTPUT, "utf8")));
   const named = (dataset: CityDatasetFile) =>
     new Map<number, string>([...dataset.states, ...dataset.locations].map(([id, name]) => [id, name]));
   const before = named(previous);
@@ -149,4 +149,4 @@ function serialise(file: CityDatasetFile): string {
 const file = await generate().catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)));
 reportDrift(file);
 writeFileSync(OUTPUT, serialise(file), "utf8");
-note(`wrote ${file.states.length} federal states and ${file.locations.length} localities ` + `to ${OUTPUT.pathname}`);
+note(`wrote ${file.states.length} federal states and ${file.locations.length} localities to ${OUTPUT.pathname}`);

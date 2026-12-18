@@ -33,7 +33,7 @@ const LocationResolutionSchema = z.object({
   alternatives: z.array(CandidateSchema),
 });
 
-const OutputSchema = z.object({
+export const SearchListingsResultSchema = z.object({
   ...ENVELOPE_OUTPUT_SHAPE,
   listings: z.array(SearchRowSchema),
   /** The site's stated count, read as a number off the results summary (SPEC 5.5). */
@@ -55,7 +55,7 @@ const OutputSchema = z.object({
 });
 
 /** The result shape, so a test asserts against the schema rather than a copy of it. */
-export type SearchListingsResult = z.infer<typeof OutputSchema>;
+export type SearchListingsResult = z.infer<typeof SearchListingsResultSchema>;
 
 /**
  * A postcode resolves to nothing here — the postcode layer's ids are absent
@@ -68,7 +68,7 @@ function resolveLocation(dataset: CityDataset, input: string): z.infer<typeof Lo
     id: location.location_id,
     label: qualifiedLocationName(location),
   }));
-  const only = candidates.length === 1 ? candidates[0]! : null;
+  const only = candidates.length === 1 ? (candidates[0] ?? null) : null;
   return {
     input,
     resolved_to: only,
@@ -105,7 +105,7 @@ export function registerSearchListings(server: McpServer, readCityDataset: () =>
       description: SEARCH_LISTINGS_DESCRIPTION,
       annotations: READS_LIVE_SITE,
       inputSchema: SearchQuerySchema,
-      outputSchema: OutputSchema,
+      outputSchema: SearchListingsResultSchema,
     },
     async (query: SearchQuery) => {
       const page = query.page ?? 1;

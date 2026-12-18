@@ -14,6 +14,7 @@
  * an empty parse is never evidence of an empty site (ADR-0003).
  */
 import * as cheerio from "cheerio";
+import { group } from "../../src/capture-group.ts";
 import { ORIGIN, SiteError } from "./site.ts";
 
 /** One node of the catalogue: a federal state, or one of its children. */
@@ -32,14 +33,14 @@ export type CitySitemap = {
 export function slugFromName(name: string): string {
   return name
     .toLowerCase()
-    .replace(/ä/gu, "ae")
-    .replace(/ö/gu, "oe")
-    .replace(/ü/gu, "ue")
-    .replace(/ß/gu, "ss")
+    .replaceAll("ä", "ae")
+    .replaceAll("ö", "oe")
+    .replaceAll("ü", "ue")
+    .replaceAll("ß", "ss")
     .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/[^a-z0-9]+/gu, "-")
-    .replace(/^-+|-+$/gu, "");
+    .replaceAll(/\p{M}/gu, "")
+    .replaceAll(/[^a-z0-9]+/gu, "-")
+    .replaceAll(/^-+|-+$/gu, "");
 }
 
 /**
@@ -57,16 +58,16 @@ export function readCitySitemap(xml: string): CitySitemap {
     const loc = $(element).text().trim();
     if (!loc.startsWith(ORIGIN)) throw new SiteError(`the cities sitemap listed foreign ${loc}`);
     const path = loc.slice(ORIGIN.length);
-    const location = /^\/s-(.+)\/l(\d+)$/.exec(path);
-    const landing = /^\/stadt\/(.+)\/$/.exec(path);
+    const location = /^\/s-(.+)\/l(\d+)$/u.exec(path);
+    const landing = /^\/stadt\/(.+)\/$/u.exec(path);
     if (location !== null) {
       const id = Number(location[2]);
       if (slugs.has(id)) throw new SiteError(`the cities sitemap repeated l${id}`);
-      slugs.set(id, location[1]!);
-    } else if (landing !== null) {
-      landingPages.add(slugFromName(decodeURIComponent(landing[1]!)));
-    } else {
+      slugs.set(id, group(location, 1));
+    } else if (landing === null) {
       throw new SiteError(`unrecognised cities sitemap entry ${loc}`);
+    } else {
+      landingPages.add(slugFromName(decodeURIComponent(group(landing, 1))));
     }
   }
 
@@ -85,8 +86,8 @@ export function readKatalog(html: string, what: string): Place[] {
   const places = $("#brwslctns-lctns-list a[href*='locationId=']")
     .toArray()
     .map((element) => {
-      const id = /[?&]locationId=(\d+)/.exec($(element).attr("href") ?? "")?.[1];
-      const name = $(element).text().replace(/\s+/gu, " ").trim();
+      const id = /[?&]locationId=(\d+)/u.exec($(element).attr("href") ?? "")?.[1];
+      const name = $(element).text().replaceAll(/\s+/gu, " ").trim();
       if (id === undefined || name === "") {
         throw new SiteError(`unreadable ${what} entry in the catalogue`);
       }

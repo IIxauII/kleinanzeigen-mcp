@@ -4,6 +4,7 @@ import { ParseError } from "../fetch/errors.ts";
 import { parseShopPage, type ShopPage } from "./parse-shop-page.ts";
 import { shopPageUrl } from "./shop-request.ts";
 import { ShopRowSchema, ShopSchema } from "./shop.ts";
+import { containing, defined } from "../../tests/support.ts";
 
 const fixture = (name: string): string =>
   readFileSync(new URL(`../../tests/fixtures/${name}.html`, import.meta.url), "utf8");
@@ -35,8 +36,8 @@ describe("page 1 of a shop, read off the shop page's islands", () => {
       seller_id: 21000000,
       store_id: 60000,
       ads_online: 30,
-      about: expect.stringContaining("Synthetischer Beschreibungstext"),
-      logo_url: expect.stringContaining("?rule=$_12.JPG"),
+      about: containing("Synthetischer Beschreibungstext"),
+      logo_url: containing("?rule=$_12.JPG"),
       categories: [
         { category_id: 17, count: 4 },
         { category_id: 80, count: 1 },
@@ -93,8 +94,8 @@ describe("page 1 of a shop, read off the shop page's islands", () => {
 
   it("reads both posting-date precisions, exactly as a search results page does", () => {
     const { listings } = ok("shop-page");
-    expect(listings[0]!.posted).toEqual({ value: "2026-08-25T14:05:00+02:00", precision: "minute" });
-    expect(listings[24]!.posted).toEqual({ value: "2026-07-31", precision: "day" });
+    expect(defined(listings[0]).posted).toEqual({ value: "2026-08-25T14:05:00+02:00", precision: "minute" });
+    expect(defined(listings[24]).posted).toEqual({ value: "2026-07-31", precision: "day" });
   });
 
   it("keeps the size tags the shop cards carry and a search row does not", () => {

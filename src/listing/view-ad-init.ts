@@ -1,3 +1,4 @@
+import { group } from "../capture-group.ts";
 import { ParseError } from "../fetch/errors.ts";
 import type { ListingFlags } from "./listing.ts";
 
@@ -85,19 +86,18 @@ function flag(block: string, key: string): boolean {
 export function readViewAdInit(body: string): ViewAdInit {
   const init = VIEW_AD_INIT.exec(body);
   if (init === null) throw new ParseError("no Belen.Search.ViewAdView.init({…}) on the page");
-  const block = init[1]!;
+  const block = group(init, 1);
 
   const ad_id = readString(block, "adId");
   if (ad_id === null) throw new ParseError("the JS init carries no adId");
-  const price_type = readString(block, "adPriceType");
-  if (price_type === null) throw new ParseError("the JS init carries no adPriceType");
-  if (!(PRICE_TYPES as readonly string[]).includes(price_type)) {
-    throw new ParseError(`unknown adPriceType ${JSON.stringify(price_type)}`);
-  }
+  const stated = readString(block, "adPriceType");
+  if (stated === null) throw new ParseError("the JS init carries no adPriceType");
+  const price_type = PRICE_TYPES.find((known) => known === stated);
+  if (price_type === undefined) throw new ParseError(`unknown adPriceType ${JSON.stringify(stated)}`);
 
   return {
     ad_id,
-    price_type: price_type as PriceType,
+    price_type,
     price_amount: readAmount(block, "adPrice"),
     commercial: readBoolean(block, "isCommercialUser"),
     flags: {

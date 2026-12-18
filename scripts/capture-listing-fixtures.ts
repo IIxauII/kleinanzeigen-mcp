@@ -26,6 +26,7 @@
 import * as cheerio from "cheerio";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { group } from "../src/capture-group.ts";
 import { listingUrl } from "../src/listing/listing-url.ts";
 import { INIT_KEYS, VIEW_AD_INIT } from "../src/listing/view-ad-init.ts";
 import { raw } from "./capture-raw.ts";
@@ -96,7 +97,7 @@ const KEPT = [
 function initBlock(body: string, adId: string): string {
   const block = VIEW_AD_INIT.exec(body);
   if (block === null) throw new Error("no Belen.Search.ViewAdView.init({…}) block");
-  const lines = block[1]!
+  const lines = group(block, 1)
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => [...INIT_KEYS, ...UNREAD_KEYS].some((key) => new RegExp(`^${key}\\s*:`, "u").test(line)))
@@ -108,14 +109,18 @@ function initBlock(body: string, adId: string): string {
 
 /** `02943 Sachsen - Weißwasser`, and the real-estate spelling that prefixes a street. */
 function locality(rendered: string, redact: ReturnType<typeof redactor>, index: number): string {
-  const parts = /(\d{5})\s+(.+)$/u.exec(rendered.replace(/\s+/gu, " ").trim());
+  const parts = /(\d{5})\s+(.+)$/u.exec(rendered.replaceAll(/\s+/gu, " ").trim());
   if (parts === null) throw new Error(`unreadable locality ${JSON.stringify(rendered)}`);
   // The postcode and the names go; a parenthesised district qualifier stays,
   // because it is a shape the parser has to survive and identifies nobody.
-  const names = parts[2]!.split(" - ").map((name) => {
-    const qualifier = /\s(\([^)]*\))$/u.exec(name);
-    return qualifier === null ? redact.place(name) : `${redact.place(name.slice(0, qualifier.index))} ${qualifier[1]}`;
-  });
+  const names = group(parts, 2)
+    .split(" - ")
+    .map((name) => {
+      const qualifier = /\s(\([^)]*\))$/u.exec(name);
+      return qualifier === null
+        ? redact.place(name)
+        : `${redact.place(name.slice(0, qualifier.index))} ${qualifier[1]}`;
+    });
   return `${redact.postcode(index)} ${names.join(" - ")}`;
 }
 
@@ -209,7 +214,7 @@ function minimise($: cheerio.CheerioAPI, name: string, index: number, body: stri
     .find("[data-gaevent]")
     .addBack("[data-gaevent]")
     .each((_, node) => {
-      $(node).attr("data-gaevent", redact.gaevent($(node).attr("data-gaevent")!));
+      $(node).attr("data-gaevent", (_index, value) => redact.gaevent(value));
     });
 
   const title = $("#viewad-title").first();
@@ -254,7 +259,7 @@ ${kept.join("\n")}
 </html>
 `;
   // Blank runs go, and the site's deep indentation is capped at four columns.
-  return document.replace(/\n\s*\n/g, "\n").replace(/^[ \t]{5,}/gmu, "    ");
+  return document.replaceAll(/\n\s*\n/gu, "\n").replaceAll(/^[ \t]{5,}/gmu, "    ");
 }
 
 const refetch = process.argv.includes("--refetch");

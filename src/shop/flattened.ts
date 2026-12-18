@@ -65,7 +65,9 @@ export function decodeFlattened(payload: unknown): unknown {
       if (typeof value[0] === "string") {
         throw new ParseError(`the RPC payload carries an unsupported ${value[0]} value`);
       }
-      const list: unknown[] = new Array(value.length);
+      // Sized and left empty rather than filled, so a hole stays a hole.
+      const list: unknown[] = [];
+      list.length = value.length;
       // Registered before its elements are read, so a self-reference lands on
       // the array being built rather than recursing forever.
       decoded.set(index, list);

@@ -1,10 +1,9 @@
-# The gate on every pull request: `npm ci → build → typecheck → test`, on every
-# LTS line from the declared `engines` floor to the active one (SPEC 8.6). The
-# versions and both tasks are `mise.toml`'s.
+# The gate on every pull request: `npm ci → format check → lint → build →
+# typecheck → test`, on every LTS line from the declared `engines` floor to the
+# active one (SPEC 8.6). The versions and both tasks are `mise.toml`'s.
 #
-# `npm test` is the single gate. Nothing here is CI-only, so a green run means
-# the same thing a maintainer's green `mise run check` means, and the two cannot
-# drift.
+# `mise run check` is the single gate. Nothing here is CI-only, so a green run
+# means the same thing a maintainer's green run means, and the two cannot drift.
 #
 # The build in that task is not a convenience step and it runs before `npm test`:
 # `tests/stdio-server.test.ts` drives the built bundle over stdio, and a fresh
