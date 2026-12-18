@@ -1,10 +1,12 @@
-# The gate on every pull request: `npm ci → build → typecheck → test`, on the
-# declared `engines` floor and on the active LTS (SPEC 8.6).
+# The gate on every pull request: `npm ci → build → typecheck → test`, on every
+# LTS line from the declared `engines` floor to the active one (SPEC 8.6). The
+# versions and both tasks are `mise.toml`'s.
 #
 # `npm test` is the single gate. Nothing here is CI-only, so a green run means
-# the same thing a maintainer's green run means, and the two cannot drift.
+# the same thing a maintainer's green `mise run check` means, and the two cannot
+# drift.
 #
-# `npm run build` is not a convenience step and it runs before `npm test`:
+# The build in that task is not a convenience step and it runs before `npm test`:
 # `tests/stdio-server.test.ts` drives the built bundle over stdio, and a fresh
 # checkout has no `dist/`. That suite now fails rather than skipping when the
 # bundle is missing, so a forgotten build here is a red run rather than the
@@ -23,32 +25,32 @@ concurrency:
 permissions:
   contents: read
 
+# For privacy: mise's versions host counts users and installs from its request logs.
+env:
+  MISE_USE_VERSIONS_HOST: "false"
+  MISE_USE_VERSIONS_HOST_TRACK: "false"
+
 jobs:
   check:
     name: Node ${{ matrix.node }}
     runs-on: ubuntu-latest
     strategy:
-      # Both run to completion: whether a failure is on the floor, on the LTS,
-      # or on both is the useful half of the answer, and cancelling the other
-      # one throws it away.
+      # All run to completion: which of the versions a failure is on is the
+      # useful half of the answer, and cancelling the others throws it away.
       fail-fast: false
       matrix:
-        node: ["22", "24"]
+        node: ["22", "24", "26"]
+    # Picks one of the versions `mise.toml` lists, at the patch `mise.lock` records.
+    env:
+      MISE_NODE_VERSION: ${{ matrix.node }}
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ matrix.node }}
-          cache: npm
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
 
-      # `ci`, not `install`: the committed lockfile is the point, and a cold
-      # install that resolves a different tree is a result about a different
-      # dependency set (SPEC 8.3).
-      - run: npm ci
+      # The task is `npm ci`, not `npm install`: the committed lockfile is the
+      # point, and a cold install that resolves a different tree is a result
+      # about a different dependency set (SPEC 8.3).
+      - run: mise run install
 
-      - run: npm run build
-
-      - run: npm run typecheck
-
-      - run: npm test
+      - run: mise run check

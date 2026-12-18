@@ -872,7 +872,7 @@ The live category set was **162 as of 2026-10-31**, byte-for-byte the count in `
 ### 8.1 Language and dependencies
 
 - **TypeScript**, chosen for the **domain model, not the runtime**: the price tagged union (§3.1) and the listing flags (§3.4) get compile-time exhaustiveness on every `switch`. Since the whole point of the price union is that "negotiable with no number" can never be read as "free", having the compiler enforce it beats having a test enforce it.
-- **Node ≥ 22.** Node 20 went EOL in April 2026; 22 is in maintenance, 24 is active LTS. 22 keeps the door open for anyone not yet on 24. Node 22 also ships full ICU, which is what makes §3.2's `Europe/Berlin` normalisation free.
+- **Node ≥ 22.** Node 20 went EOL in April 2026; 22 and 24 are in maintenance, 26 is active LTS. Development and the release run on 26; 22 keeps the door open for anyone not yet on a newer one, until it goes EOL in April 2027. Node 22 also ships full ICU, which is what makes §3.2's `Europe/Berlin` normalisation free.
 - **Three build-time dependencies, inlined: `@modelcontextprotocol/server`, `zod`, `cheerio`.** `zod` is not new — the SDK already requires it for tool schemas. `cheerio` earns its place because §5.8 makes parse failure a loud, breaker-adjacent event, and hand-rolled regex extraction would be the most brittle thing to hang that rule on; every anchor in §5.1 is a plain CSS selector.
 - **The published package declares no `dependencies` at all**, and this is the correction of a real defect rather than a tidy-up. §8.2's `noExternal: [/.*/]` already inlines all three into the bundle, yet the manifest declared them — so every `npx -y kanzeigen-mcp` cold start downloaded **110 packages, 4 750 files, 33 MB** for code already sitting in the 3.4 MB tarball. Ten times the artifact, for nothing, on the primary install channel. All three are `devDependencies`. **This is safe only because §8.6's cold-install verification proves the installed bundle resolves nothing at runtime**; the two decisions are load-bearing on each other, and neither may be removed alone.
 - **`@modelcontextprotocol/client` is test-only.** It is imported by the in-process handshake tests and by nothing under `src/`. It belongs in `devDependencies` for that reason, independently of the inlining above.
@@ -997,7 +997,7 @@ It runs **on every PR and again as a pre-publish gate**: on a PR it catches pack
 
 `tests/packaging.test.ts` keeps its `bin` / `files` / `engines` / lockfile checks and its negative lifecycle list, gains the positive `prepack` assertion and an assertion that `dependencies` is **absent**, and moves its native-dependency check **onto the packed tarball's contents** — that check goes vacuous the moment nothing is a non-dev dependency.
 
-**CI runs `npm ci → build → typecheck → test` on Node 22 and 24** — the declared `engines` floor and the active LTS. `npm test` stays the single gate, so nothing is CI-only and local and CI cannot drift.
+**CI runs `npm ci → build → typecheck → test` on Node 22, 24 and 26** — every LTS line from the declared `engines` floor to the active one. `npm test` stays the single gate, so nothing is CI-only and local and CI cannot drift. `mise.toml` names the versions and the tasks, `mise.lock` pins their patches, and every workflow takes its Node from there.
 
 **How much of the suite is fixture-driven versus live is not settled here** — see §10.
 

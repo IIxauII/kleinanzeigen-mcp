@@ -168,6 +168,14 @@ describe("what the maintenance scripts can import", () => {
     });
   }
 
+  it("runs every script under plain Node, with no flag a later Node can drop", () => {
+    // Node 26 removed `--experimental-transform-types` and refuses to start when
+    // it is passed, which took the fixture captures down with it.
+    const commands = Object.values<string>(pkg.scripts).filter((command) => command.includes("scripts/"));
+    expect(commands.length).toBeGreaterThan(5);
+    for (const command of commands) expect(command).toMatch(/^node scripts\/[\w-]+\.ts$/u);
+  });
+
   it("holds no syntax Node's strip-only mode refuses", () => {
     const parameterProperty = /constructor\s*\([^)]*?\b(?:readonly|private|public|protected)\b/su;
     const emitting = /^\s*(?:export\s+)?(?:const\s+)?(?:enum|namespace)\s/mu;

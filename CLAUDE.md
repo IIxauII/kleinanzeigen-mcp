@@ -1,5 +1,7 @@
 # kleinanzeigen-mcp
 
+Node comes from mise: prefix with `mise x --` if it isn't on PATH. `mise run install` once per checkout, `mise run check` before a PR.
+
 ## Agent skills
 
 ### Issue tracker

@@ -37,6 +37,11 @@ concurrency:
   group: release
   cancel-in-progress: false
 
+# For privacy: mise's versions host counts users and installs from its request logs.
+env:
+  MISE_USE_VERSIONS_HOST: "false"
+  MISE_USE_VERSIONS_HOST_TRACK: "false"
+
 jobs:
   release:
     name: Publish one version to every channel
@@ -68,14 +73,14 @@ jobs:
           # question, and the one that silently wins.
           persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      # No cache: this job publishes, so it installs cold.
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          node-version: "24"
-          cache: npm
+          cache: false
 
-      # Trusted publishing needs npm >= 11.5.1 and the runner's bundled npm is
-      # older than that on every image so far, so it is upgraded explicitly
-      # rather than assumed of `setup-node`. The floor is asserted rather than
+      # Trusted publishing needs npm >= 11.5.1, and which npm a Node release
+      # bundles is Node's decision, so it is upgraded explicitly rather than
+      # assumed of the Node `mise.toml` pins. The floor is asserted rather than
       # hoped for: an older npm publishes *without* provenance and succeeds,
       # which is the failure that looks like success (SPEC 8.7).
       - name: Upgrade npm past the trusted-publishing floor
