@@ -1,9 +1,11 @@
 import * as cheerio from "cheerio";
+import { group } from "../capture-group.ts";
 import { text, type Selection } from "../dom.ts";
 import { ParseError } from "../fetch/errors.ts";
+import { isRecord } from "../record.ts";
 import { parsePostingDate } from "./posting-date.ts";
 import { parsePrice } from "./price.ts";
-import { type SearchRow } from "./search-row.ts";
+import type { SearchRow } from "./search-row.ts";
 import { LISTINGS_PER_PAGE } from "./ceiling.ts";
 import { ORIGIN } from "./search-url.ts";
 import { collapse, germanNumber } from "./text.ts";
@@ -63,7 +65,7 @@ function parseWhere(rendered: string): {
   return {
     postcode: postcode?.[1] ?? null,
     location_name: name === "" ? null : name,
-    distance_km: distance === null ? null : germanNumber(distance[1]!),
+    distance_km: distance === null ? null : germanNumber(group(distance, 1)),
   };
 }
 
@@ -80,8 +82,8 @@ function description(article: Selection, ad_id: string): string {
   const block = article.find("script[type='application/ld+json']").first();
   if (block.length > 0) {
     try {
-      const payload = JSON.parse(block.text()) as { description?: unknown };
-      if (typeof payload.description === "string") return payload.description;
+      const payload: unknown = JSON.parse(block.text());
+      if (isRecord(payload) && typeof payload["description"] === "string") return payload["description"];
     } catch {
       throw new ParseError(`row ${ad_id}'s ld+json is not JSON`);
     }
@@ -143,10 +145,12 @@ function parseRow($: cheerio.CheerioAPI, article: Selection, promoted: boolean, 
   const counter = text(article.find("[data-image-container] div.absolute.bottom-xsmall").first());
   // `Versand möglich`, `Gesuch` and `Direkt kaufen` ride the same badge
   // element, the old `span.simpletag`'s successor.
-  const tags = article
-    .find("[data-dhl-promotion]")
-    .toArray()
-    .map((tag) => text($(tag)));
+  const tags = new Set(
+    article
+      .find("[data-dhl-promotion]")
+      .toArray()
+      .map((tag) => text($(tag))),
+  );
 
   return {
     ad_id,
@@ -163,10 +167,10 @@ function parseRow($: cheerio.CheerioAPI, article: Selection, promoted: boolean, 
     // The counter is the total; a row with one image renders none at all, and
     // a picture-less row has no image either.
     image_count: /^\d[\d.]*$/u.test(counter) ? germanNumber(counter) : image.length > 0 ? 1 : 0,
-    shipping: tags.includes("Versand möglich"),
+    shipping: tags.has("Versand möglich"),
     // **Never `isWantedAdType`** — the JS flag is broken and reads false on
     // confirmed want listings. The row's `Gesuch` tag is the reading (SPEC 5.1).
-    listing_type: tags.includes("Gesuch") ? "WANTED" : "OFFER",
+    listing_type: tags.has("Gesuch") ? "WANTED" : "OFFER",
     promoted,
   };
 }
@@ -239,8 +243,8 @@ export function parseSearchPage(body: string, options: ParseOptions): SearchPage
     listings.push(parseRow($, article, li.children("svg").length > 0, options.now));
   });
 
-  const range = { from: germanNumber(numbers[1]!), to: germanNumber(numbers[2]!) };
-  const total = germanNumber(numbers[3]!);
+  const range = { from: germanNumber(group(numbers, 1)), to: germanNumber(group(numbers, 2)) };
+  const total = germanNumber(group(numbers, 3));
 
   if (options.degenerateForm && total === 1 && range.from === 1 && range.to === 1) {
     // `1 - 1 von 1` from a bare category or location is known garbage, not a

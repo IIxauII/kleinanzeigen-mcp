@@ -112,7 +112,7 @@ git clone git@github.com:IIxauII/kleinanzeigen-mcp.git
 cd kleinanzeigen-mcp
 mise install       # Node
 mise run install   # npm ci
-mise run check     # build, typecheck and test: the gate CI runs
+mise run check     # format check, lint, build, typecheck and test: the gate CI runs
 ```
 
 `npm run build` produces a single-file ESM bundle at `dist/index.js` plus two sidecar datasets beside it. Point a client at it by absolute path:
@@ -133,6 +133,9 @@ MISE_NODE_VERSION=22 mise run check   # the same gate on the oldest supported No
 
 npm test           # the whole suite
 npm run typecheck  # tsc --noEmit, which is the real typecheck
+npm run lint       # oxlint, type-aware; every finding is an error
+npm run lint:fix   # the same, applying the safe fixes
+npm run format     # oxfmt, in place
 npm run build      # tsup, into dist/
 ```
 

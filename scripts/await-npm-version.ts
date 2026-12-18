@@ -28,14 +28,13 @@
  * failed, and an unbounded wait would turn that into a job running until the
  * runner kills it with nothing said (SPEC 8.7).
  */
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { isRecord } from "../src/record.ts";
 import { runVersionStep, sleepMs } from "./lib/cli.ts";
+import { readPackageJson } from "./lib/package-json.ts";
 import { note } from "./lib/site.ts";
 import { assertPublishableVersion } from "./lib/version.ts";
 
-const ROOT = new URL("../", import.meta.url);
-const pkg = JSON.parse(readFileSync(new URL("package.json", ROOT), "utf8"));
+const pkg = readPackageJson();
 
 export const NPM_REGISTRY_ORIGIN = "https://registry.npmjs.org";
 
@@ -60,14 +59,14 @@ export function npmVersionUrl(name: string, version: string): string {
   return `${NPM_REGISTRY_ORIGIN}/${name}/${version}`;
 }
 
-export interface AwaitNpmVersionOptions {
+export type AwaitNpmVersionOptions = {
   timeoutMs?: number;
   intervalMs?: number;
   /** The one seam. The clock is vitest's, as it is for the site GET (SPEC 8.6). */
   fetchImpl?: typeof fetch;
   /** Where the per-read line goes. `note` by default, so a wait is never silent. */
   onAttempt?: (message: string) => void;
-}
+};
 
 /** Why a read did not settle it — every one of these is transient by construction. */
 type NotYet = { waiting: string };
@@ -93,10 +92,13 @@ async function read(
   }
   if (!response.ok) return waiting(`GET ${url} → ${response.status}`);
 
-  let document: { version?: unknown; mcpName?: unknown };
+  let document: unknown;
   try {
     document = JSON.parse(await response.text());
   } catch {
+    document = undefined;
+  }
+  if (!isRecord(document)) {
     // A 200 that is not the document — a CDN error page, a truncated read. The
     // status is never the test here for the same reason it is not in the drift
     // check: a green status is not a green check.
@@ -107,12 +109,12 @@ async function read(
   // that says the wrong thing will still say it in ten minutes. Failing here
   // costs a version bump to fix and says so; failing at the deadline would bury
   // the one message that explains why (SPEC 8.7).
-  if (document.version !== version) {
-    throw new Error(`${url} answers 200 for version ${JSON.stringify(document.version)}, not ${version}`);
+  if (document["version"] !== version) {
+    throw new Error(`${url} answers 200 for version ${JSON.stringify(document["version"])}, not ${version}`);
   }
-  if (document.mcpName !== mcpName) {
+  if (document["mcpName"] !== mcpName) {
     throw new Error(
-      `${url} carries mcpName ${JSON.stringify(document.mcpName)}, not ${JSON.stringify(mcpName)} — ` +
+      `${url} carries mcpName ${JSON.stringify(document["mcpName"])}, not ${JSON.stringify(mcpName)} — ` +
         "the registry proves ownership from that field and npm metadata is immutable, so waiting cannot fix it",
     );
   }
@@ -160,7 +162,7 @@ const USAGE = "usage: node scripts/await-npm-version.ts <version>";
 
 // `process.exit()` truncates stderr, so the exit code is set and the process
 // falls off the end — the same reason `check-drift.ts` does.
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] === import.meta.filename) {
   process.exitCode = await runVersionStep(USAGE, async (version) => {
     note(`${await awaitNpmVersion(version)} is readable`);
     return 0;

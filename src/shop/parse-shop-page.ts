@@ -1,5 +1,6 @@
 import * as cheerio from "cheerio";
 import { ParseError } from "../fetch/errors.ts";
+import { isRecord } from "../record.ts";
 import { islandProps } from "./island-props.ts";
 import { optionalString } from "./read.ts";
 import { readFinalUrl } from "./shop-request.ts";
@@ -66,8 +67,7 @@ function readStoreId(value: unknown): number | null {
 
 /** The profile prose, which the island nests one level down and a shop may not have at all. */
 function readAbout(value: unknown): string | null {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
-  return optionalString((value as Record<string, unknown>)["description"]);
+  return isRecord(value) ? optionalString(value["description"]) : null;
 }
 
 export function parseShopPage(body: string, { finalUrl, now }: ParseShopPageOptions): ShopPage {

@@ -28,15 +28,13 @@ describe("cache-key normalisation", () => {
   });
 
   it("refuses a string that is not a URL", () => {
-    expect(() => normaliseUrl("/s-fahrrad/k0")).toThrow();
+    expect(() => normaliseUrl("/s-fahrrad/k0")).toThrow(TypeError);
   });
 });
 
 describe("what normalisation deliberately leaves alone", () => {
   it("re-spells nothing: the caller's encoding is what gets fetched", () => {
-    expect(normaliseUrl("https://x.de/s?keywords=damen%20rad&b=1")).toBe(
-      "https://x.de/s?b=1&keywords=damen%20rad",
-    );
+    expect(normaliseUrl("https://x.de/s?keywords=damen%20rad&b=1")).toBe("https://x.de/s?b=1&keywords=damen%20rad");
     expect(normaliseUrl("https://x.de/s?q=k%C3%B6ln")).toBe("https://x.de/s?q=k%C3%B6ln");
     expect(normaliseUrl("https://x.de/s?q=damen+rad")).toBe("https://x.de/s?q=damen+rad");
   });

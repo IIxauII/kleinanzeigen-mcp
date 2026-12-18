@@ -3,8 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ParseError } from "../fetch/errors.ts";
 import { decodeIslandProps, islandProps } from "./island-props.ts";
 
-const decode = (raw: unknown): Record<string, unknown> =>
-  decodeIslandProps(JSON.stringify(raw), "TestIsland");
+const decode = (raw: unknown): Record<string, unknown> => decodeIslandProps(JSON.stringify(raw), "TestIsland");
 
 /** The page's own spelling, entities and all — cheerio undoes them, and a test should prove it. */
 const page = (island: string, props: unknown): cheerio.CheerioAPI =>
@@ -26,7 +25,17 @@ describe("the island props decoder", () => {
   });
 
   it("reads an array as its own type, whose elements are pairs in turn", () => {
-    expect(decode({ ads: [1, [[0, { id: [0, 1] }], [0, { id: [0, 2] }]]] })).toEqual({
+    expect(
+      decode({
+        ads: [
+          1,
+          [
+            [0, { id: [0, 1] }],
+            [0, { id: [0, 2] }],
+          ],
+        ],
+      }),
+    ).toEqual({
       ads: [{ id: 1 }, { id: 2 }],
     });
   });

@@ -1,11 +1,8 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  isCategoryTreeLoaded,
-  loadCategoryTree,
-  resetCategoryTree,
-  type CategoryNode,
-} from "./category-tree.ts";
+import { z } from "zod";
+import { isCategoryTreeLoaded, loadCategoryTree, resetCategoryTree, CategoryNodeSchema } from "./category-tree.ts";
+import { defined } from "../../tests/support.ts";
 
 const BUNDLED = new URL("../../data/category-tree.json", import.meta.url);
 
@@ -33,10 +30,9 @@ describe("the bundled category tree", () => {
     const tree = loadCategoryTree(BUNDLED);
     const byId = new Map(tree.map((node) => [node.category_id, node]));
     for (const node of tree.filter((candidate) => candidate.parent_id !== null)) {
-      const parent = byId.get(node.parent_id!);
-      expect(parent, `c${node.category_id} has no parent`).toBeDefined();
-      expect(parent!.parent_id, `c${parent!.category_id} is not top-level`).toBeNull();
-      expect(node.parent_name).toBe(parent!.name);
+      const parent = defined(byId.get(defined(node.parent_id)), `the parent of c${node.category_id}`);
+      expect(parent.parent_id, `c${parent.category_id} is not top-level`).toBeNull();
+      expect(node.parent_name).toBe(parent.name);
     }
   });
 
@@ -56,11 +52,11 @@ describe("the bundled category tree", () => {
   });
 
   it("refuses a malformed dataset loudly", () => {
-    expect(() => loadCategoryTree(new URL("./find-categories.ts", import.meta.url))).toThrow();
+    expect(() => loadCategoryTree(new URL("./find-categories.ts", import.meta.url))).toThrow(SyntaxError);
   });
 
   it("stays in the sitemap's depth-first order", () => {
-    const raw: CategoryNode[] = JSON.parse(readFileSync(BUNDLED, "utf8"));
+    const raw = z.array(CategoryNodeSchema).parse(JSON.parse(readFileSync(BUNDLED, "utf8")));
     expect(raw[0]?.category_id).toBe(210);
     expect(raw[1]?.parent_id).toBe(210);
   });

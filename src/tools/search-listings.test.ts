@@ -5,7 +5,12 @@ import { BLOCK_MARKER } from "../fetch/breaker.ts";
 import { configureFetchCore, resetFetchCore, type FetchImpl } from "../fetch/core.ts";
 import { loadCityDataset, resetCityDataset } from "../locations/city-dataset.ts";
 import { createServer } from "../server.ts";
-import { SEARCH_LISTINGS_DESCRIPTION, type SearchListingsResult } from "./search-listings.ts";
+import {
+  SEARCH_LISTINGS_DESCRIPTION,
+  SearchListingsResultSchema,
+  type SearchListingsResult,
+} from "./search-listings.ts";
+import { defined, structured } from "../../tests/support.ts";
 
 const dataset = () => loadCityDataset(new URL("../../data/cities.json", import.meta.url));
 
@@ -23,17 +28,14 @@ async function connect(fetchImpl: FetchImpl, readCityDataset = dataset): Promise
   configureFetchCore({ rateLimitMs: 0, fetchImpl });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test-client", version: "0.0.0" });
-  await Promise.all([
-    createServer({ readCityDataset }).connect(serverTransport),
-    client.connect(clientTransport),
-  ]);
+  await Promise.all([createServer({ readCityDataset }).connect(serverTransport), client.connect(clientTransport)]);
   return client;
 }
 
 async function search(client: Client, args: Record<string, unknown>): Promise<SearchListingsResult> {
   const result = await client.callTool({ name: "search_listings", arguments: args });
   expect(result.isError).toBeFalsy();
-  return result.structuredContent as unknown as SearchListingsResult;
+  return structured(SearchListingsResultSchema, result);
 }
 
 beforeEach(() => {
@@ -51,10 +53,12 @@ afterEach(() => {
 describe("search_listings over MCP", () => {
   it("is listed with the spec's description and the spec's arguments", async () => {
     const { tools } = await (await connect(serving(fixture("search-page-1")))).listTools();
-    const tool = tools.find((candidate) => candidate.name === "search_listings");
-    expect(tool).toBeDefined();
-    expect(tool!.description).toBe(SEARCH_LISTINGS_DESCRIPTION);
-    expect(Object.keys(tool!.inputSchema.properties ?? {}).sort()).toEqual([
+    const tool = defined(
+      tools.find((candidate) => candidate.name === "search_listings"),
+      "search_listings",
+    );
+    expect(tool.description).toBe(SEARCH_LISTINGS_DESCRIPTION);
+    expect(Object.keys(tool.inputSchema.properties ?? {}).toSorted()).toEqual([
       "ad_type",
       "buy_now",
       "category_id",
@@ -129,9 +133,7 @@ describe("search_listings over MCP", () => {
     // regardless, and `c216` silently ranks by `MOBILEDE_RECOMMENDED` (SPEC 4.1).
     const client = await connect(serving(fixture("search-page-1")));
     expect((await search(client, { keywords: "fahrrad" })).sort).toBeNull();
-    expect((await search(client, { keywords: "rad", sort: "PRICE_AMOUNT" })).sort).toBe(
-      "PRICE_AMOUNT",
-    );
+    expect((await search(client, { keywords: "rad", sort: "PRICE_AMOUNT" })).sort).toBe("PRICE_AMOUNT");
   });
 });
 
@@ -143,9 +145,7 @@ describe("the location the site resolved for itself", () => {
     // No pick: naming one would be the same silent choice this field exposes.
     expect(location_resolution?.resolved_to).toBeNull();
     expect(location_resolution?.alternatives.length).toBeGreaterThan(1);
-    expect(location_resolution?.alternatives.map((one) => one.label)).toContain(
-      "Bayern > Neustadt",
-    );
+    expect(location_resolution?.alternatives.map((one) => one.label)).toContain("Bayern > Neustadt");
   });
 
   it("resolves an unambiguous name", async () => {
@@ -174,7 +174,7 @@ describe("the location the site resolved for itself", () => {
 
   it("is absent, and the dataset untouched, where no free text was resolved", async () => {
     // A keyword-only search never reads a bundled dataset (SPEC 7).
-    const readCityDataset = vi.fn(dataset);
+    const readCityDataset = vi.fn<typeof dataset>(dataset);
     const client = await connect(serving(fixture("search-page-1")), readCityDataset);
     expect((await search(client, { keywords: "rad" })).location_resolution).toBeUndefined();
     expect((await search(client, { keywords: "rad", location_id: 3331 })).location_resolution) //

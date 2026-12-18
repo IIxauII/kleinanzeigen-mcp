@@ -12,7 +12,7 @@ export default defineConfig({
   platform: "node",
   target: "node22",
   clean: true,
-  noExternal: [/.*/],
+  noExternal: [/.*/u],
   // cheerio's HTML decoding reaches `require("buffer")` through `safer-buffer`,
   // and esbuild's ESM output otherwise answers that with a throw. Handing the
   // bundle a real `require` resolves it to the Node builtin — the shim the

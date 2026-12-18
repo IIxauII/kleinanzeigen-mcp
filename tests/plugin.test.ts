@@ -1,14 +1,23 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { group } from "../src/capture-group.ts";
 import { specSection } from "../src/spec-section.ts";
+import { McpJsonSchema, pkg, readJson } from "./manifests.ts";
+import { defined } from "./support.ts";
 
 const read = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const json = (path: string) => JSON.parse(read(path));
 
-const pkg = json("package.json");
-const marketplace = json(".claude-plugin/marketplace.json");
-const manifest = json("plugin/.claude-plugin/plugin.json");
-const mcp = json("plugin/.mcp.json");
+const MarketplaceSchema = z.object({
+  name: z.string(),
+  plugins: z.array(z.object({ name: z.string(), source: z.string() })),
+});
+
+const PluginSchema = z.object({ name: z.string(), version: z.string(), description: z.string() });
+
+const marketplace = MarketplaceSchema.parse(readJson(".claude-plugin/marketplace.json"));
+const manifest = PluginSchema.parse(readJson("plugin/.claude-plugin/plugin.json"));
+const mcp = McpJsonSchema.parse(readJson("plugin/.mcp.json"));
 const skill = read("plugin/skills/searching-kanzeigen/SKILL.md");
 
 /**
@@ -20,7 +29,7 @@ const skill = read("plugin/skills/searching-kanzeigen/SKILL.md");
 function skillRulesInSpec(): string {
   const block = /the same mechanism that pins the tool descriptions:\n\n```\n([\s\S]*?)\n```/u.exec(specSection("8.8"));
   if (block === null) throw new Error("SPEC 8.8 no longer gives the skill's normative content as a fence");
-  return block[1]!;
+  return group(block, 1);
 }
 
 describe("the marketplace", () => {
@@ -28,15 +37,14 @@ describe("the marketplace", () => {
     // `source: "./"` would make the whole repository the plugin and drag
     // `src/`, `tests/`, `data/` and all of `dist/` onto every user's disk
     // (SPEC 8.8). The payload is the three files under `plugin/`.
-    expect(marketplace.plugins).toHaveLength(1);
-    expect(marketplace.plugins[0].source).toBe("./plugin");
+    expect(marketplace.plugins.map((plugin) => plugin.source)).toEqual(["./plugin"]);
   });
 
   it("takes the trademark clip in its own slug and in the plugin's", () => {
     // §4.6's clip governs every slug the project owns downstream, and the npm
     // name `kanzeigen-mcp` takes it too, so these match it (SPEC 8.8).
     expect(marketplace.name).toBe("kanzeigen");
-    expect(marketplace.plugins[0].name).toBe("kanzeigen");
+    expect(marketplace.plugins.map((plugin) => plugin.name)).toEqual(["kanzeigen"]);
   });
 });
 
@@ -77,11 +85,10 @@ describe("the skill", () => {
     // The clip stops at prose: naming the site you read is descriptive use,
     // and an intent-triggered skill has to load before the first bad
     // `search_listings` call (SPEC 8.8).
-    const frontmatter = /^---\n([\s\S]*?)\n---\n/u.exec(skill);
-    expect(frontmatter).not.toBeNull();
-    const description = /^description: (.+)$/mu.exec(frontmatter![1]!)?.[1] ?? "";
+    const frontmatter = group(defined(/^---\n([\s\S]*?)\n---\n/u.exec(skill), "the skill's frontmatter"), 1);
+    const description = /^description: (.+)$/mu.exec(frontmatter)?.[1] ?? "";
     expect(description).toContain("kleinanzeigen.de");
-    expect(/^name: searching-kanzeigen$/mu.test(frontmatter![1]!)).toBe(true);
+    expect(/^name: searching-kanzeigen$/mu.test(frontmatter)).toBe(true);
   });
 
   it("contains SPEC 8.8's normative lines verbatim", () => {

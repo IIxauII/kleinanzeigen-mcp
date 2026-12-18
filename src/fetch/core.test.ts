@@ -15,6 +15,8 @@ import { createLimiter, type Limiter } from "./limiter.ts";
 import { sleep } from "./sleep.ts";
 import { FetchError, ParseError } from "./errors.ts";
 import { USER_AGENT } from "../user-agent.ts";
+import { containing, defined } from "../../tests/support.ts";
+import { isRecord } from "../record.ts";
 
 const URL_A = "https://www.kleinanzeigen.de/s-fahrrad/k0";
 const URL_B = "https://www.kleinanzeigen.de/s-auto/k0";
@@ -35,7 +37,10 @@ afterEach(() => {
 });
 
 const logged = (event: string) =>
-  stderr.map((line) => JSON.parse(line) as Record<string, unknown>).filter((l) => l.event === event);
+  stderr
+    .map((line): unknown => JSON.parse(line))
+    .filter(isRecord)
+    .filter((l) => l["event"] === event);
 
 /** A response body is readable once, so every reply is built fresh per call. */
 type Reply = () => Response | Error;
@@ -57,7 +62,7 @@ function scripted(...replies: Reply[]): {
 } {
   const calls: { url: string; at: number; init: RequestInit }[] = [];
   const impl: FetchImpl = async (url, init) => {
-    const reply = replies[Math.min(calls.length, replies.length - 1)]!;
+    const reply = defined(replies[Math.min(calls.length, replies.length - 1)], "a scripted reply");
     calls.push({ url, at: Date.now(), init });
     const next = reply();
     if (next instanceof Error) throw next;
@@ -67,13 +72,13 @@ function scripted(...replies: Reply[]): {
 }
 
 /** Fake timers mean a rejection lands during `advanceTimersByTimeAsync`, so it is caught up front. */
-const settled = <T,>(promise: Promise<T>): Promise<T | unknown> => promise.catch((error: unknown) => error);
+const settled = (promise: Promise<unknown>): Promise<unknown> => promise.catch((error: unknown) => error);
 
 const core = (impl: FetchImpl, rateLimitMs = 1500, cache = createCache<unknown>()) =>
   createFetchCore({ rateLimitMs, fetchImpl: impl, cache });
 
 const parseTotal = (body: string): { total: number } => {
-  const match = /total:(\d+)/.exec(body);
+  const match = /total:(\d+)/u.exec(body);
   if (match === null) throw new ParseError("no total in the page");
   return { total: Number(match[1]) };
 };
@@ -95,25 +100,25 @@ describe("the happy path", () => {
   it("sends the project's User-Agent, and no other header", async () => {
     const { impl, calls } = scripted(page("total:1"));
     await core(impl).fetch(URL_A, parseTotal);
-    const headers = calls[0]!.init.headers as Record<string, string>;
-    expect(headers["user-agent"]).toBe(USER_AGENT);
-    expect(USER_AGENT).toMatch(/^kleinanzeigen-mcp\/\d+\.\d+\.\d+ \(\+https:\/\/github\.com\//);
+    const headers = new Headers(defined(calls[0]).init.headers);
+    expect(headers.get("user-agent")).toBe(USER_AGENT);
+    expect(USER_AGENT).toMatch(/^kleinanzeigen-mcp\/\d+\.\d+\.\d+ \(\+https:\/\/github\.com\//u);
     // No header impersonation: a naked request already answers 200, so every
     // header beyond the honest one would be dressing up (ADR-0003).
-    expect(Object.keys(headers)).toEqual(["user-agent"]);
+    expect([...headers.keys()]).toEqual(["user-agent"]);
   });
 
   it("times the request out rather than hanging an MCP call", async () => {
     const { impl, calls } = scripted(page("total:1"));
     await core(impl).fetch(URL_A, parseTotal);
-    expect(calls[0]!.init.signal).toBeInstanceOf(AbortSignal);
+    expect(defined(calls[0]).init.signal).toBeInstanceOf(AbortSignal);
     expect(REQUEST_TIMEOUT_MS).toBe(20_000);
   });
 
   it("logs metadata only — never a scrap of listing content", async () => {
     const { impl } = scripted(page("total:7 Damenrad Berlin 250 €"));
     await core(impl).fetch(URL_A, parseTotal);
-    expect(stderr.join("")).not.toMatch(/Damenrad|Berlin|250/);
+    expect(stderr.join("")).not.toMatch(/Damenrad|Berlin|250/u);
     expect(logged("fetch")[0]).toMatchObject({ url: URL_A, status: 200 });
   });
 });
@@ -173,23 +178,19 @@ describe("the limiter, from the core's side", () => {
   });
 
   it("measures the gap from the end of the response body, not its headers", async () => {
-    const slowBody = (body: string): Reply => () =>
-      ({
-        ok: true,
-        status: 200,
-        headers: new Headers(),
-        text: async () => {
-          await sleep(700);
-          return body;
-        },
-      }) as unknown as Response;
+    const slowBody =
+      (body: string): Reply =>
+      () =>
+        Object.assign(new Response(body), {
+          text: async () => {
+            await sleep(700);
+            return body;
+          },
+        });
     const { impl, calls } = scripted(slowBody("total:1"));
     const fetchCore = core(impl);
     const start = Date.now();
-    const both = Promise.all([
-      fetchCore.fetch(URL_A, parseTotal),
-      fetchCore.fetch(URL_B, parseTotal),
-    ]);
+    const both = Promise.all([fetchCore.fetch(URL_A, parseTotal), fetchCore.fetch(URL_B, parseTotal)]);
     await vi.advanceTimersByTimeAsync(10_000);
     await both;
     expect(calls.map((call) => call.at)).toEqual([start, start + 700 + 1500]);
@@ -199,10 +200,7 @@ describe("the limiter, from the core's side", () => {
     const { impl, calls } = scripted(page("total:1"));
     const fetchCore = core(impl);
     const start = Date.now();
-    const both = Promise.all([
-      fetchCore.fetch(URL_A, parseTotal),
-      fetchCore.fetch(URL_B, parseTotal),
-    ]);
+    const both = Promise.all([fetchCore.fetch(URL_A, parseTotal), fetchCore.fetch(URL_B, parseTotal)]);
     await vi.advanceTimersByTimeAsync(5000);
     await both;
     expect(calls.map((call) => call.at)).toEqual([start, start + 1500]);
@@ -245,12 +243,10 @@ describe("backoff on 429 and 5xx", () => {
   });
 
   it("fails loud past the 60 s cap rather than sleeping through it", async () => {
-    const { impl, calls } = scripted(
-      page("slow down", { status: 429, headers: { "retry-after": "600" } }),
-    );
+    const { impl, calls } = scripted(page("slow down", { status: 429, headers: { "retry-after": "600" } }));
     const pending = settled(core(impl).fetch(URL_A, parseTotal));
     await vi.advanceTimersByTimeAsync(600_000);
-    expect(await pending).toMatchObject({ message: expect.stringContaining("Retry-After") });
+    expect(await pending).toMatchObject({ message: containing("Retry-After") });
     expect(calls).toHaveLength(1);
     expect(RETRY_AFTER_CAP_MS).toBe(60_000);
   });
@@ -291,7 +287,7 @@ describe("the block breaker", () => {
   });
 
   it("never lets a block reach the parser, so it cannot become an empty result", async () => {
-    const parse = vi.fn(parseTotal);
+    const parse = vi.fn<typeof parseTotal>(parseTotal);
     const pending = settled(core(scripted(blocked()).impl).fetch(URL_A, parse));
     await vi.advanceTimersByTimeAsync(60_000);
     expect(await pending).toMatchObject({ reason: "block" });
@@ -302,7 +298,7 @@ describe("the block breaker", () => {
     const { impl, calls } = scripted(blocked());
     const fetchCore = core(impl);
     await expect(fetchCore.fetch(URL_A, parseTotal)).rejects.toMatchObject({ reason: "block" });
-    await expect(fetchCore.fetch(URL_B, parseTotal)).rejects.toThrow(/blocked.*cooldown/);
+    await expect(fetchCore.fetch(URL_B, parseTotal)).rejects.toThrow(/blocked.*cooldown/u);
     expect(calls).toHaveLength(1);
     expect(logged("breaker_open")[0]).toMatchObject({ cooldown_left_ms: BLOCK_COOLDOWN_MS });
   });
@@ -409,17 +405,17 @@ describe("the two _actions endpoints, which are POSTs", () => {
   it("sends the body as JSON, and says so, while a GET stays a GET", async () => {
     const { impl, calls } = scripted(page("total:1"));
     await core(impl).fetch(RPC, parseTotal, { brandName: "a-shop", pageNum: 2 });
-    expect(calls[0]!.init.method).toBe("POST");
-    expect(calls[0]!.init.body).toBe(JSON.stringify({ brandName: "a-shop", pageNum: 2 }));
-    expect(calls[0]!.init.headers).toMatchObject({
+    expect(defined(calls[0]).init.method).toBe("POST");
+    expect(defined(calls[0]).init.body).toBe(JSON.stringify({ brandName: "a-shop", pageNum: 2 }));
+    expect(defined(calls[0]).init.headers).toMatchObject({
       "user-agent": USER_AGENT,
       "content-type": "application/json",
     });
 
     const plain = scripted(page("total:1"));
     await core(plain.impl).fetch(URL_A, parseTotal);
-    expect(plain.calls[0]!.init.method).toBe("GET");
-    expect(plain.calls[0]!.init.body).toBeUndefined();
+    expect(defined(plain.calls[0]).init.method).toBe("GET");
+    expect(defined(plain.calls[0]).init.body).toBeUndefined();
   });
 
   it("caches on the body as well as the URL, because every RPC page is one URL", async () => {
@@ -460,7 +456,7 @@ describe("the two _actions endpoints, which are POSTs", () => {
     const { impl, calls } = scripted(noContent);
     await core(impl)
       .fetch(URL_A, parseTotal)
-      .catch(() => undefined);
+      .catch(() => {});
     expect(calls).toHaveLength(1);
   });
 });
@@ -475,6 +471,6 @@ describe("the process-global core", () => {
 
   it("refuses to hand out a core before startup configured one", () => {
     resetFetchCore();
-    expect(() => getFetchCore()).toThrow(/not configured/);
+    expect(() => getFetchCore()).toThrow(/not configured/u);
   });
 });

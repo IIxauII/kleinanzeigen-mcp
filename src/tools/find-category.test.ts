@@ -1,5 +1,6 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { beforeEach, describe, expect, it } from "vitest";
+import type { z } from "zod";
 import {
   isCategoryTreeLoaded,
   loadCategoryTree,
@@ -7,7 +8,8 @@ import {
   type CategoryTree,
 } from "../categories/category-tree.ts";
 import { createServer } from "../server.ts";
-import { FIND_CATEGORY_DESCRIPTION } from "./find-category.ts";
+import { FIND_CATEGORY_DESCRIPTION, FindCategoryResultSchema } from "./find-category.ts";
+import { defined, structured, textContent } from "../../tests/support.ts";
 
 const BUNDLED = new URL("../../data/category-tree.json", import.meta.url);
 
@@ -15,7 +17,7 @@ async function connect(readCategoryTree?: () => CategoryTree): Promise<Client> {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test-client", version: "0.0.0" });
   await Promise.all([
-    createServer({ readCategoryTree }).connect(serverTransport),
+    createServer(readCategoryTree === undefined ? {} : { readCategoryTree }).connect(serverTransport),
     client.connect(clientTransport),
   ]);
   return client;
@@ -23,18 +25,12 @@ async function connect(readCategoryTree?: () => CategoryTree): Promise<Client> {
 
 const tree = () => loadCategoryTree(BUNDLED);
 
-type FindCategoryResult = {
-  matches: { category_id: number; name: string; parent_name: string | null }[];
-  count: number;
-  fetched_at: string;
-  stale: boolean;
-  source_url: string | null;
-};
+type FindCategoryResult = z.infer<typeof FindCategoryResultSchema>;
 
 async function findCategory(client: Client, query: string): Promise<FindCategoryResult> {
   const result = await client.callTool({ name: "find_category", arguments: { query } });
   expect(result.isError).toBeFalsy();
-  return result.structuredContent as FindCategoryResult;
+  return structured(FindCategoryResultSchema, result);
 }
 
 describe("find_category over MCP", () => {
@@ -42,10 +38,12 @@ describe("find_category over MCP", () => {
 
   it("is listed with the spec's description", async () => {
     const { tools } = await (await connect(tree)).listTools();
-    const tool = tools.find((candidate) => candidate.name === "find_category");
-    expect(tool).toBeDefined();
-    expect(tool!.description).toBe(FIND_CATEGORY_DESCRIPTION);
-    expect(tool!.inputSchema.properties).toHaveProperty("query");
+    const tool = defined(
+      tools.find((candidate) => candidate.name === "find_category"),
+      "find_category",
+    );
+    expect(tool.description).toBe(FIND_CATEGORY_DESCRIPTION);
+    expect(tool.inputSchema.properties).toHaveProperty("query");
   });
 
   it("does not touch the bundled tree until the first call", async () => {
@@ -58,7 +56,7 @@ describe("find_category over MCP", () => {
     const result = await findCategory(await connect(tree), "Autos");
     expect(result.count).toBe(1);
     expect(result.matches).toHaveLength(1);
-    expect(result.matches[0]!.category_id).toBe(216);
+    expect(defined(result.matches[0]).category_id).toBe(216);
     expect(result).not.toHaveProperty("best");
   });
 
@@ -91,8 +89,7 @@ describe("find_category over MCP", () => {
   it("also serialises the result as text content", async () => {
     const client = await connect(tree);
     const result = await client.callTool({ name: "find_category", arguments: { query: "Autos" } });
-    const content = result.content as { type: string; text: string }[];
-    expect(JSON.parse(content[0]!.text)).toEqual(result.structuredContent);
+    expect(textContent(result)).toEqual(result.structuredContent);
   });
 
   it("refuses a call with no query", async () => {

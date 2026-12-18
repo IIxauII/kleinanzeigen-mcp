@@ -16,23 +16,23 @@
  */
 import { note } from "./site.ts";
 
-export const sleepMs = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+export const sleepMs = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 
 /**
  * Run a release step that takes exactly one version argument, and turn what it
  * did into the exit code `exec` reads.
  */
-export async function runVersionStep(
-  usage: string,
-  step: (version: string) => Promise<number>,
-): Promise<number> {
-  const args = process.argv.slice(2);
-  if (args.length !== 1) {
-    note(`${args.length === 0 ? "no version given" : "too many arguments"}\n${usage}`);
+export async function runVersionStep(usage: string, step: (version: string) => Promise<number>): Promise<number> {
+  const [version, ...extra] = process.argv.slice(2);
+  if (version === undefined || extra.length > 0) {
+    note(`${version === undefined ? "no version given" : "too many arguments"}\n${usage}`);
     return 64;
   }
   try {
-    return await step(args[0]!);
+    return await step(version);
   } catch (error) {
     note(error instanceof Error ? error.message : String(error));
     return 1;

@@ -15,12 +15,12 @@ const ROOT = fileURLToPath(new URL("../", import.meta.url));
  * `keywords` array, and a release commit whose diff is mostly formatting is a
  * release commit nobody reads.
  */
-export interface VersionSite {
+export type VersionSite = {
   /** Repository-relative, and the same path SPEC 8.7's commit-back list names. */
   path: string;
   /** Must match exactly once. Anything else is a file that moved under us. */
   pattern: RegExp;
-}
+};
 
 /**
  * Every file the release rewrites that no other tool owns.
@@ -86,7 +86,7 @@ export function stampVersion(version: string, root: string = ROOT): string[] {
   });
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] === import.meta.filename) {
   const [version] = process.argv.slice(2);
   if (version === undefined) {
     process.stderr.write("usage: node scripts/stamp-version.ts <version>\n");

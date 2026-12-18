@@ -1,11 +1,11 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { group } from "./capture-group.ts";
 import { createServer } from "./server.ts";
 import { specSection } from "./spec-section.ts";
 import { VERSION } from "./version.ts";
-
-const PACKAGE = new URL("../package.json", import.meta.url);
+import { defined } from "../tests/support.ts";
+import { pkg } from "../tests/manifests.ts";
 
 /**
  * §4.6 gives the server's `Implementation` as a literal object. `name` and
@@ -18,15 +18,20 @@ type SpecIdentity = { name: string; title: string; description: string; websiteU
 function identityInSpec(): SpecIdentity {
   const block = /```ts\n\{\n([\s\S]*?)\n\}\n```/u.exec(specSection("4.6"));
   if (block === null) throw new Error("SPEC 4.6 no longer gives the server Implementation");
-  const fields = Object.fromEntries(
-    [...block[1]!.matchAll(/^ {2}(\w+): "([^"]*)",$/gmu)].map(([, key, value]) => [key!, value!]),
+  const fields = new Map(
+    [...group(block, 1).matchAll(/^ {2}(\w+): "([^"]*)",$/gmu)].map((field) => [group(field, 1), group(field, 2)]),
   );
   // `version: VERSION` is the one unquoted field, so it is absent by design;
   // every other one is named here, so a spec that drops one fails loudly.
-  for (const field of ["name", "title", "description", "websiteUrl"]) {
-    if (fields[field] === undefined) throw new Error(`SPEC 4.6 no longer gives the server's ${field}`);
-  }
-  return fields as SpecIdentity;
+  const stated = (field: string): string => defined(fields.get(field), `the server's ${field} in SPEC 4.6`);
+  return {
+    // Spread first, so a field the spec gains is compared as well.
+    ...Object.fromEntries(fields),
+    name: stated("name"),
+    title: stated("title"),
+    description: stated("description"),
+    websiteUrl: stated("websiteUrl"),
+  };
 }
 
 async function serverIdentity() {
@@ -46,7 +51,6 @@ describe("the server identity", () => {
    * is the one this repo already carries, so drift between the two fails here.
    */
   it("shares its description with package.json, verbatim", async () => {
-    const pkg = JSON.parse(readFileSync(PACKAGE, "utf8"));
     expect((await serverIdentity())?.description).toBe(pkg.description);
   });
 

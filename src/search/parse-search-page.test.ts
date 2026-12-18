@@ -3,6 +3,7 @@ import { fixture, rewrite, withSummary } from "../../tests/search-fixture.ts";
 import { ParseError } from "../fetch/errors.ts";
 import { parseSearchPage } from "./parse-search-page.ts";
 import { ORIGIN } from "./search-url.ts";
+import { containing, defined } from "../../tests/support.ts";
 
 /**
  * The fixtures are captured live and minimised by `npm run
@@ -35,20 +36,20 @@ describe("the rows of a search results page", () => {
   });
 
   it("carries every field the search-row type names", () => {
-    const listing = parse("search-page-1").listings[3]!;
+    const listing = defined(parse("search-page-1").listings[3]);
     expect(listing).toEqual({
       ad_id: "3400000004",
       url: "https://www.kleinanzeigen.de/s-anzeige/synthetisches-inserat-4/3400000004-217-0000",
       title: "Synthetisches Inserat 4",
       // The ~200-character text off the row's `ld+json`, not the shorter
       // visible snippet (SPEC 5.1).
-      description: expect.stringContaining("Er ist lang genug"),
+      description: containing("Er ist lang genug"),
       price: { kind: "Fixed", amount: 1500 },
       old_price: { kind: "Fixed", amount: 1800 },
       postcode: "10548",
       location_name: "Bad Grönenbach",
       posted: { value: "2026-09-23T16:58:00+02:00", precision: "minute" },
-      thumbnail: expect.stringContaining("rule=$_2.AUTO"),
+      thumbnail: containing("rule=$_2.AUTO"),
       image_count: 16,
       shipping: false,
       listing_type: "OFFER",
@@ -64,9 +65,7 @@ describe("the rows of a search results page", () => {
   });
 
   it("leaves distance null where no radius was in play", () => {
-    expect(parse("search-page-50").listings.every((listing) => listing.distance_km === null)).toBe(
-      true,
-    );
+    expect(parse("search-page-50").listings.every((listing) => listing.distance_km === null)).toBe(true);
   });
 
   it("counts a row's images off the gallery counter, and a counterless row as one", () => {
@@ -79,14 +78,14 @@ describe("the rows of a search results page", () => {
   it("falls back to the visible snippet on a picture-less row", () => {
     // Such a row carries no `ld+json`, because that block describes the image.
     // See SPEC §3.3's correction.
-    const listing = parse("search-wanted").listings.find((row) => row.thumbnail === null)!;
+    const listing = defined(parse("search-wanted").listings.find((row) => row.thumbnail === null));
     expect(listing.image_count).toBe(0);
     expect(listing.description).not.toBe("");
   });
 
   it("carries every one of the four price shapes off one real page", () => {
     const kinds = new Set(parse("search-wanted").listings.map((listing) => listing.price.kind));
-    expect([...kinds].sort()).toEqual(["Fixed", "Giveaway", "Negotiable", "Unpriced"]);
+    expect([...kinds].toSorted()).toEqual(["Fixed", "Giveaway", "Negotiable", "Unpriced"]);
   });
 
   it("keeps a bare VB as a negotiable price with no amount", () => {
@@ -135,9 +134,7 @@ describe("the rows of a search results page", () => {
 
   it("reads an unlinked row's url off the row, not off the heading it has no anchor for", () => {
     const page = parse("search-unlinked-title");
-    expect(page.listings.every((listing) => listing.url.startsWith(`${ORIGIN}/s-anzeige/`))).toBe(
-      true,
-    );
+    expect(page.listings.every((listing) => listing.url.startsWith(`${ORIGIN}/s-anzeige/`))).toBe(true);
   });
 });
 
@@ -178,10 +175,7 @@ describe("TOP listings", () => {
   it("carry no posting date, which the row reports as null", () => {
     // See SPEC §3.3's correction: the site renders no date cell on a TOP row.
     const { listings } = parse("search-page-1");
-    expect(listings.filter((listing) => listing.posted === null).map((l) => l.promoted)).toEqual([
-      true,
-      true,
-    ]);
+    expect(listings.filter((listing) => listing.posted === null).map((l) => l.promoted)).toEqual([true, true]);
   });
 });
 
@@ -203,16 +197,13 @@ describe("the results summary", () => {
     expect(JSON.stringify(page)).not.toContain("Comics");
   });
 
-  it("never reads a total off rel=\"canonical\" or a facet pre-count", () => {
+  it('never reads a total off rel="canonical" or a facet pre-count', () => {
     // Canonical lies about location scope, and the unfiltered `Direkt kaufen`
     // pre-count is a threefold overstatement. Every total comes off the
     // summary of the *filtered* request (SPEC 5.5).
     const doctored = fixture("search-page-1")
       .replace("<body>", '<body><link rel="canonical" href="/s-fahrrad/k0" />')
-      .replace(
-        "</body>",
-        '<div class="browsebox"><span class="j-count">793.124</span></div></body>',
-      );
+      .replace("</body>", '<div class="browsebox"><span class="j-count">793.124</span></div></body>');
     const page = parseSearchPage(doctored, { page: 1, degenerateForm: false, now: NOW });
     expect(page.total).toBe(38995);
   });
@@ -306,12 +297,7 @@ describe("the loud failures", () => {
       "",
       "the ld+json blocks",
     );
-    const doctored = rewrite(
-      stripped,
-      /(<\/h3>\s*)<p[^>]*>[\s\S]*?<\/p>/gu,
-      "$1",
-      "the visible description snippets",
-    );
+    const doctored = rewrite(stripped, /(<\/h3>\s*)<p[^>]*>[\s\S]*?<\/p>/gu, "$1", "the visible description snippets");
     expect(() => parseSearchPage(doctored, { page: 1, degenerateForm: false, now: NOW })).toThrow(
       /has no description on either surface/u,
     );
@@ -331,9 +317,7 @@ describe("the loud failures", () => {
     // is not a number that query can honestly produce (SPEC 5.7).
     const doctored = withSummary("search-page-1", "1 - 1 von 1");
     const options = { page: 1, now: NOW };
-    expect(() => parseSearchPage(doctored, { ...options, degenerateForm: true })).toThrow(
-      ParseError,
-    );
+    expect(() => parseSearchPage(doctored, { ...options, degenerateForm: true })).toThrow(ParseError);
     // The same page from a query that could honestly return one is data.
     expect(parseSearchPage(doctored, { ...options, degenerateForm: false }).total).toBe(1);
   });

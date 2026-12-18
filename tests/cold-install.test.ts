@@ -5,7 +5,10 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 import { freshCheckout, removeCheckouts } from "./fresh-checkout.ts";
+import { VersionedSchema } from "./manifests.ts";
+import { defined } from "./support.ts";
 
 /**
  * Cold-install verification (SPEC 8.6): pack the tarball, install it into a
@@ -25,9 +28,12 @@ import { freshCheckout, removeCheckouts } from "./fresh-checkout.ts";
  *   `prepack` the package is `README.md` + `package.json` and a `bin` pointing
  *   at nothing — a failure this project has already had once.
  *
- * It is a test rather than a smoke script so that `npm test` stays the single
- * gate and local and CI cannot drift.
+ * It is a test rather than a smoke script so that `mise run check` stays the
+ * single gate and local and CI cannot drift (SPEC 8.6).
  */
+
+/** What `npm pack --json` says it wrote. */
+const PackedSchema = z.tuple([z.object({ filename: z.string() })]);
 
 const TOOLS = ["search_listings", "get_listing", "get_shop", "find_category", "find_location", "find_shop"];
 
@@ -66,9 +72,9 @@ beforeAll(() => {
   const out = execFileSync("npm", ["pack", "--json"], { cwd: checkout, encoding: "utf8", stdio: "pipe" });
   // `prepack` runs the build, and tsup's log can share this stdout — the report
   // is the JSON array that starts on a line of its own after it.
-  const start = out.search(/^\[$/m);
+  const start = out.search(/^\[$/mu);
   expect(start, `no JSON report in \`npm pack\` output:\n${out}`).toBeGreaterThanOrEqual(0);
-  const tarball = join(checkout, JSON.parse(out.slice(start))[0].filename);
+  const tarball = join(checkout, PackedSchema.parse(JSON.parse(out.slice(start)))[0].filename);
 
   // A real temp prefix, never the repo tree: an install into the repo would
   // resolve against the dependencies already sitting in `node_modules/` and
@@ -77,7 +83,9 @@ beforeAll(() => {
   execFileSync("npm", ["install", tarball, "--prefix", prefix], { cwd: prefix, stdio: "pipe" });
 
   binary = join(prefix, "node_modules", ".bin", "kanzeigen-mcp");
-  installed = JSON.parse(readFileSync(join(prefix, "node_modules", "kanzeigen-mcp", "package.json"), "utf8"));
+  installed = VersionedSchema.parse(
+    JSON.parse(readFileSync(join(prefix, "node_modules", "kanzeigen-mcp", "package.json"), "utf8")),
+  );
 }, 180_000);
 
 afterAll(() => {
@@ -127,14 +135,20 @@ function driveByHand(): Promise<HandRun> {
     const child = spawn(binary, [], { stdio: ["pipe", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
-    child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString()));
-    child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
+    child.stdout.on("data", (chunk: Buffer) => {
+      stdout += chunk.toString();
+    });
+    child.stderr.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString();
+    });
     // A tarball packed without a build leaves `bin` pointing at nothing, and
     // the spawn fails rather than closing. Rejecting names that outright
     // instead of letting the test sit until vitest's timeout.
     child.on("error", reject);
     child.stdin.on("error", reject);
-    child.on("close", (code) => resolve({ stdout, stderr, code }));
+    child.on("close", (code) => {
+      resolve({ stdout, stderr, code });
+    });
     child.stdin.end(FRAMES.map((frame) => `${JSON.stringify(frame)}\n`).join(""));
   });
 }
@@ -150,7 +164,7 @@ describe("the installed tarball", () => {
     // imports, so an escaped `import "cheerio"` still leaves exactly this one
     // directory here. That escape dies at `import` time, and the two handshake
     // tests below are what catch it.
-    const packages = readdirSync(join(prefix!, "node_modules"), { withFileTypes: true })
+    const packages = readdirSync(join(defined(prefix, "the install prefix"), "node_modules"), { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && entry.name !== ".bin")
       .map((entry) => entry.name);
     expect(packages).toEqual(["kanzeigen-mcp"]);
@@ -201,8 +215,9 @@ describe("the installed tarball", () => {
 
     expect(code).toBe(0);
     const lines = stderr.split("\n").filter((line) => line.length > 0);
-    expect(lines.map((line) => JSON.parse(line))).toEqual([
-      { event: "server_started", transport: "stdio", rate_limit_ms: expect.any(Number) },
+    const anyNumber: unknown = expect.any(Number);
+    expect(lines.map((line): unknown => JSON.parse(line))).toEqual([
+      { event: "server_started", transport: "stdio", rate_limit_ms: anyNumber },
     ]);
   });
 
@@ -215,11 +230,11 @@ describe("the installed tarball", () => {
 
     const lines = stdout.split("\n").filter((line) => line.length > 0);
     for (const line of lines) {
-      expect(() => JSON.parse(line), `not JSON on stdout: ${line}`).not.toThrow();
+      expect((): unknown => JSON.parse(line), `not JSON on stdout: ${line}`).not.toThrow();
       expect(JSON.parse(line), line).toMatchObject({ jsonrpc: "2.0" });
     }
     // Both requests answered, so the run the purity check read was a real
     // exchange and not a process that died before writing anything.
-    expect(lines.map((line) => JSON.parse(line).id)).toEqual([1, 2]);
+    expect(lines.map((line): unknown => JSON.parse(line))).toMatchObject([{ id: 1 }, { id: 2 }]);
   });
 });

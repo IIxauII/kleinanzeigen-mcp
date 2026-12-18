@@ -26,7 +26,7 @@ const inputSchema = z.strictObject({
     ),
 });
 
-const outputSchema = z.object({
+export const FindLocationResultSchema = z.object({
   ...ENVELOPE_OUTPUT_SHAPE,
   matches: z.array(LocationNodeSchema),
   count: z.number().int().nonnegative(),
@@ -49,7 +49,7 @@ export function registerFindLocation(server: McpServer, readCityDataset: () => C
       description: FIND_LOCATION_DESCRIPTION,
       annotations: READS_BUNDLED_DATASET,
       inputSchema,
-      outputSchema,
+      outputSchema: FindLocationResultSchema,
     },
     ({ query }) => {
       const matches = findLocations(readCityDataset(), query);

@@ -8,7 +8,7 @@ afterEach(() => vi.useRealTimers());
 describe("the global serialised limiter", () => {
   it("lets the first request through with no wait", async () => {
     const limiter = createLimiter(1500);
-    const started = vi.fn();
+    const started = vi.fn<() => void>();
     const run = limiter.run(async () => {
       started();
       return "ok";
@@ -24,7 +24,9 @@ describe("the global serialised limiter", () => {
     const request = () =>
       limiter.run(async () => {
         startedAt.push(Date.now());
-        await new Promise((resolve) => setTimeout(resolve, 400));
+        await new Promise((resolve) => {
+          setTimeout(resolve, 400);
+        });
       });
     const start = Date.now();
     void request();
@@ -43,7 +45,9 @@ describe("the global serialised limiter", () => {
     const request = () =>
       limiter.run(async () => {
         peak = Math.max(peak, ++inFlight);
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        await new Promise((resolve) => {
+          setTimeout(resolve, 100);
+        });
         inFlight--;
       });
     const all = Promise.all([request(), request(), request(), request()]);
@@ -56,9 +60,7 @@ describe("the global serialised limiter", () => {
     const limiter = createLimiter(1000);
     const startedAt: number[] = [];
     const start = Date.now();
-    const all = Promise.all(
-      [0, 1, 2].map(() => limiter.run(async () => void startedAt.push(Date.now()))),
-    );
+    const all = Promise.all([0, 1, 2].map(() => limiter.run(async () => void startedAt.push(Date.now()))));
     await vi.advanceTimersByTimeAsync(10_000);
     await all;
     expect(startedAt).toEqual([start, start + 1000, start + 2000]);
@@ -83,10 +85,7 @@ describe("the global serialised limiter", () => {
     const limiter = createLimiter(1000);
     const waits: number[] = [];
     const onWait = (ms: number) => void waits.push(ms);
-    const all = Promise.all([
-      limiter.run(async () => undefined, onWait),
-      limiter.run(async () => undefined, onWait),
-    ]);
+    const all = Promise.all([limiter.run(async () => {}, onWait), limiter.run(async () => {}, onWait)]);
     await vi.advanceTimersByTimeAsync(5000);
     await all;
     expect(waits).toEqual([0, 1000]);
@@ -96,9 +95,7 @@ describe("the global serialised limiter", () => {
     const limiter = createLimiter(0);
     const startedAt: number[] = [];
     const start = Date.now();
-    const all = Promise.all(
-      [0, 1, 2].map(() => limiter.run(async () => void startedAt.push(Date.now()))),
-    );
+    const all = Promise.all([0, 1, 2].map(() => limiter.run(async () => void startedAt.push(Date.now()))));
     await vi.advanceTimersByTimeAsync(0);
     await all;
     expect(startedAt).toEqual([start, start, start]);

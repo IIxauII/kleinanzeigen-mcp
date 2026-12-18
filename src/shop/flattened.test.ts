@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ParseError } from "../fetch/errors.ts";
 import { decodeFlattened } from "./flattened.ts";
+import { list, record } from "./read.ts";
 
 const decode = (payload: unknown): unknown => decodeFlattened(payload);
 
@@ -12,16 +13,17 @@ describe("the flattened RPC decoder", () => {
   it("stores a repeated string once and hands every reference the same one", () => {
     // This is why a 25-row page arrives in 18 kB: every row's `location` and
     // most rows' `date` are one entry pointed at many times.
-    const decoded = decode([[1, 1, 1], { location: 2 }, "Musterstadt"]) as { location: string }[];
-    expect(decoded.map((row) => row.location)).toEqual(["Musterstadt", "Musterstadt", "Musterstadt"]);
+    const decoded = list(decode([[1, 1, 1], { location: 2 }, "Musterstadt"]), "the root");
+    const row = { location: "Musterstadt" };
+    expect(decoded).toEqual([row, row, row]);
     expect(decoded[0]).toBe(decoded[1]);
   });
 
   it("terminates on a value that references itself", () => {
     // The references are a graph, not a tree. Memoising by index is what ends
     // the walk rather than what speeds it up.
-    const decoded = decode([{ self: 0 }]) as { self: unknown };
-    expect(decoded.self).toBe(decoded);
+    const decoded = record(decode([{ self: 0 }]), "the root");
+    expect(decoded["self"]).toBe(decoded);
   });
 
   it("reads the five negative indices that address a value rather than a slot", () => {
@@ -35,7 +37,7 @@ describe("the flattened RPC decoder", () => {
   });
 
   it("leaves a hole unwritten rather than writing undefined into it", () => {
-    const decoded = decode([[1, -2, 1], "da"]) as unknown[];
+    const decoded = list(decode([[1, -2, 1], "da"]), "the root");
     expect(decoded).toHaveLength(3);
     expect(1 in decoded).toBe(false);
   });

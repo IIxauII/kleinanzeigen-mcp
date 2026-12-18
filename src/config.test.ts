@@ -34,7 +34,7 @@ describe("the one configuration knob", () => {
 
   it("names the variable and the offending value in the refusal", () => {
     expect(() => readRateLimitMs({ KLEINANZEIGEN_MCP_RATE_LIMIT_MS: "soon" })).toThrow(
-      /KLEINANZEIGEN_MCP_RATE_LIMIT_MS.*soon/s,
+      /KLEINANZEIGEN_MCP_RATE_LIMIT_MS.*soon/su,
     );
   });
 });
@@ -56,9 +56,9 @@ describe("there is no second knob", () => {
   });
 
   it("names no other KLEINANZEIGEN_ variable anywhere in the source", () => {
-    const named = sources(SRC).flatMap((path) => [
-      ...readFileSync(path, "utf8").matchAll(/KLEINANZEIGEN_[A-Z_]+/g),
-    ].map((match) => match[0]));
+    const named = sources(SRC).flatMap((path) =>
+      [...readFileSync(path, "utf8").matchAll(/KLEINANZEIGEN_[A-Z_]+/gu)].map((match) => match[0]),
+    );
     expect([...new Set(named)]).toEqual([RATE_LIMIT_ENV_VAR]);
   });
 });

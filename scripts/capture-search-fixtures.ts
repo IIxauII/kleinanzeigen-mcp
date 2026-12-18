@@ -22,6 +22,8 @@
 import * as cheerio from "cheerio";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { group } from "../src/capture-group.ts";
+import { isRecord } from "../src/record.ts";
 import { ORIGIN } from "../src/search/search-url.ts";
 import { raw } from "./capture-raw.ts";
 import { redactor } from "./redact.ts";
@@ -102,15 +104,15 @@ function minimise($: cheerio.CheerioAPI, name: string): string {
     // The store-click tracker quotes the row's real ad id where no selector
     // looks — `data-gaevent="…partner=pro;partneradid=3400000107"`.
     $li.find("[data-gaevent]").each((_, node) => {
-      $(node).attr("data-gaevent", redact.gaevent($(node).attr("data-gaevent")!));
+      $(node).attr("data-gaevent", (_index, value) => redact.gaevent(value));
     });
     // A PRO row names its shop twice: `title="Zum shop …"` on both the badge
     // link and the name link, and the name again as the second link's text.
     $li.find("a[title]").each((_, link) => {
-      const shop = /^(Zum shop\s+)(.+)$/u.exec($(link).attr("title")!);
+      const shop = /^(Zum shop\s+)(.+)$/u.exec($(link).attr("title") ?? "");
       if (shop === null) return;
-      const standIn = redact.shop(shop[2]!);
-      $(link).attr("title", `${shop[1]}${standIn}`);
+      const standIn = redact.shop(group(shop, 2));
+      $(link).attr("title", `${group(shop, 1)}${standIn}`);
       $(link).find("span").text(standIn);
     });
 
@@ -131,7 +133,8 @@ function minimise($: cheerio.CheerioAPI, name: string): string {
     article.find("a[aria-label]").attr("aria-label", redact.title(index));
 
     article.find("script[type='application/ld+json']").each((_, script) => {
-      const payload = JSON.parse($(script).text()) as Record<string, unknown>;
+      const payload: unknown = JSON.parse($(script).text());
+      if (!isRecord(payload)) throw new Error(`row ${index}'s ld+json is not an object`);
       payload["title"] = redact.title(index);
       payload["description"] = redact.long(index);
       payload["contentUrl"] = `${redact.image(index)}?rule=$_59.AUTO`;
@@ -161,7 +164,7 @@ function minimise($: cheerio.CheerioAPI, name: string): string {
         .parent()
         .find("span")
         .first()
-        .text(`${redact.postcode(index)} ${redact.place(place[2]!)}`);
+        .text(`${redact.postcode(index)} ${redact.place(group(place, 2))}`);
     }
 
     rows.push($.html($li));
@@ -183,7 +186,7 @@ function minimise($: cheerio.CheerioAPI, name: string): string {
   // Blank runs go, and the site's deep indentation is capped at four columns.
   // Both are whitespace the parser trims anyway, and a fixture a reviewer can
   // read is worth more than byte-for-byte indentation.
-  return document.replace(/\n\s*\n/g, "\n").replace(/^[ \t]{5,}/gm, "    ");
+  return document.replaceAll(/\n\s*\n/gu, "\n").replaceAll(/^[ \t]{5,}/gmu, "    ");
 }
 
 const refetch = process.argv.includes("--refetch");

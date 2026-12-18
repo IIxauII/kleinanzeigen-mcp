@@ -33,12 +33,7 @@ export class RequestFailure extends Error {
   readonly retryable: boolean;
   readonly retryAfter: number | null;
 
-  constructor(
-    reason: FailureReason,
-    message: string,
-    retryable = false,
-    retryAfter: number | null = null,
-  ) {
+  constructor(reason: FailureReason, message: string, retryable = false, retryAfter: number | null = null) {
     super(message);
     this.name = "RequestFailure";
     this.reason = reason;

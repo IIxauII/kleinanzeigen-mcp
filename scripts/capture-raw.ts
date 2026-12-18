@@ -15,9 +15,15 @@ const RAW_DIR = fileURLToPath(new URL("../.fixture-capture/", import.meta.url));
 /** Personal-scale politeness: serialised, no bursting (SPEC 2.8). */
 const REQUEST_GAP_MS = 1500;
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number) =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 
-async function fetched(path: string, url: string, init: RequestInit, label: string): Promise<string> {
+/** `headers` is a plain object, so it spreads: a `Headers` or a pair list would spread to nothing useful. */
+type PageInit = { method?: string; headers?: Record<string, string>; body?: string };
+
+async function fetched(path: string, url: string, init: PageInit, label: string): Promise<string> {
   process.stderr.write(`${label} ${url}\n`);
   const response = await fetch(url, { ...init, headers: { "user-agent": USER_AGENT, ...init.headers } });
   if (!response.ok) throw new Error(`${url} answered HTTP ${response.status}`);

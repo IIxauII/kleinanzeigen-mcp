@@ -33,7 +33,6 @@
  * status code. So every attempt mints its own.
  */
 import { spawn } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { runVersionStep, sleepMs } from "./lib/cli.ts";
 import { note } from "./lib/site.ts";
 import { assertPublishableVersion } from "./lib/version.ts";
@@ -60,10 +59,10 @@ export const PUBLISH_ATTEMPTS = 5;
 export const PUBLISH_RETRY_MS = 30_000;
 
 /** What one `mcp-publisher` invocation did: its exit code, and everything it said. */
-export interface PublisherRun {
+export type PublisherRun = {
   code: number;
   output: string;
-}
+};
 
 /** The one seam: running the CLI. The clock is vitest's, as it is elsewhere (SPEC 8.6). */
 export type RunPublisher = (args: readonly string[]) => Promise<PublisherRun>;
@@ -87,11 +86,11 @@ export function isPropagation400(output: string, version: string): boolean {
   );
 }
 
-export interface PublishOptions {
+export type PublishOptions = {
   run?: RunPublisher;
   attempts?: number;
   onAttempt?: (message: string) => void;
-}
+};
 
 /** One `mcp-publisher …`, echoed to stderr as it runs and captured as it goes. */
 function runMcpPublisher(args: readonly string[]): Promise<PublisherRun> {
@@ -111,7 +110,9 @@ function runMcpPublisher(args: readonly string[]): Promise<PublisherRun> {
     // A CLI that could not be started is not a publish that failed, and it is
     // certainly not one to retry — it is the workflow's install step.
     child.on("error", reject);
-    child.on("close", (code) => resolve({ code: code ?? 1, output }));
+    child.on("close", (code) => {
+      resolve({ code: code ?? 1, output });
+    });
   });
 }
 
@@ -158,6 +159,6 @@ const USAGE = "usage: node scripts/publish-registry.ts <version>";
 // The version is passed rather than read from `package.json` for the reason the
 // stamp beside it is: it is the value the retry's match is anchored on, and
 // anchoring it on the wrong number would silently widen the match.
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] === import.meta.filename) {
   process.exitCode = await runVersionStep(USAGE, (version) => publishToRegistry(version));
 }

@@ -8,6 +8,7 @@ import {
   loadCityDataset,
   resetCityDataset,
 } from "./city-dataset.ts";
+import { defined } from "../../tests/support.ts";
 
 const BUNDLED = new URL("../../data/cities.json", import.meta.url);
 
@@ -58,9 +59,7 @@ describe("the bundled city dataset", () => {
 
   it("gives every locality one of the sixteen states", () => {
     const dataset = loadCityDataset(BUNDLED);
-    const states = new Set(
-      dataset.filter((location) => location.level === "state").map((location) => location.name),
-    );
+    const states = new Set(dataset.filter((location) => location.level === "state").map((location) => location.name));
     for (const location of dataset) {
       expect(states, `l${location.location_id} sits in ${location.state}`).toContain(location.state);
     }
@@ -77,11 +76,11 @@ describe("the bundled city dataset", () => {
     const dataset = loadCityDataset(BUNDLED);
     expect(dataset[0]).toMatchObject({ location_id: 7970, name: "Baden-Württemberg" });
     expect(dataset[15]).toMatchObject({ location_id: 3548, name: "Thüringen" });
-    expect(dataset[16]!.level).toBe("locality");
+    expect(defined(dataset[16]).level).toBe("locality");
   });
 
   it("refuses a malformed dataset loudly", () => {
-    expect(() => loadCityDataset(new URL("./find-locations.ts", import.meta.url))).toThrow();
+    expect(() => loadCityDataset(new URL("./find-locations.ts", import.meta.url))).toThrow(SyntaxError);
   });
 
   it("refuses a locality whose state index names no state", () => {

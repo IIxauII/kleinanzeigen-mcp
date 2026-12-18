@@ -15,10 +15,10 @@ export const FIND_CATEGORY_DESCRIPTION =
 // is refused rather than stripped, so a caller that invents `limit` or `depth`
 // is told, instead of reading an unfiltered list as a filtered one (SPEC 2.6).
 const inputSchema = z.strictObject({
-  query: z.string().describe("A German category name, optionally qualified as \"Parent > Child\"."),
+  query: z.string().describe('A German category name, optionally qualified as "Parent > Child".'),
 });
 
-const outputSchema = z.object({
+export const FindCategoryResultSchema = z.object({
   ...ENVELOPE_OUTPUT_SHAPE,
   matches: z.array(CategoryNodeSchema),
   count: z.number().int().nonnegative(),
@@ -39,7 +39,7 @@ export function registerFindCategory(server: McpServer, readCategoryTree: () => 
       description: FIND_CATEGORY_DESCRIPTION,
       annotations: READS_BUNDLED_DATASET,
       inputSchema,
-      outputSchema,
+      outputSchema: FindCategoryResultSchema,
     },
     ({ query }) => {
       const matches = findCategories(readCategoryTree(), query);

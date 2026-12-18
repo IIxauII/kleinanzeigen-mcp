@@ -22,7 +22,7 @@ export function freshCheckout(): string {
   checkouts.push(dir);
   cpSync(ROOT, dir, {
     recursive: true,
-    filter: (source) => !/(?:^|[/\\])(?:node_modules|\.git|\.claude|dist)$/.test(source),
+    filter: (source) => !/(?:^|[/\\])(?:node_modules|\.git|\.claude|dist)$/u.test(source),
   });
   symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"), "dir");
   return dir;
@@ -38,5 +38,5 @@ export function freshCheckout(): string {
  * anyone reaches for that setting to speed the suite up (SPEC 8.6).
  */
 export function removeCheckouts(): void {
-  while (checkouts.length > 0) rmSync(checkouts.pop()!, { recursive: true, force: true });
+  for (const dir of checkouts.splice(0)) rmSync(dir, { recursive: true, force: true });
 }

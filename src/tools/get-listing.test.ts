@@ -5,7 +5,8 @@ import { BLOCK_MARKER } from "../fetch/breaker.ts";
 import { configureFetchCore, resetFetchCore, type FetchImpl } from "../fetch/core.ts";
 import { ListingResultSchema } from "../listing/listing.ts";
 import { createServer } from "../server.ts";
-import { GET_LISTING_DESCRIPTION, type GetListingResult } from "./get-listing.ts";
+import { GET_LISTING_DESCRIPTION, GetListingResultSchema, type GetListingResult } from "./get-listing.ts";
+import { defined, structured } from "../../tests/support.ts";
 
 const fixture = (name: string): string =>
   readFileSync(new URL(`../../tests/fixtures/${name}.html`, import.meta.url), "utf8");
@@ -44,7 +45,7 @@ async function connect(fetchImpl: FetchImpl): Promise<Client> {
 async function get(client: Client, args: Record<string, unknown>): Promise<GetListingResult> {
   const result = await client.callTool({ name: "get_listing", arguments: args });
   expect(result.isError).toBeFalsy();
-  return result.structuredContent as unknown as GetListingResult;
+  return structured(GetListingResultSchema, result);
 }
 
 beforeEach(() => {
@@ -63,10 +64,12 @@ describe("get_listing over MCP", () => {
     // The slug and the trailing codes in a listing URL are cosmetic, so they
     // are not asked of the caller (SPEC 4.2).
     const { tools } = await (await connect(serving(fixture("listing-private-offer")))).listTools();
-    const tool = tools.find((candidate) => candidate.name === "get_listing");
-    expect(tool).toBeDefined();
-    expect(tool!.description).toBe(GET_LISTING_DESCRIPTION);
-    expect(Object.keys(tool!.inputSchema.properties ?? {})).toEqual(["ad_id"]);
+    const tool = defined(
+      tools.find((candidate) => candidate.name === "get_listing"),
+      "get_listing",
+    );
+    expect(tool.description).toBe(GET_LISTING_DESCRIPTION);
+    expect(Object.keys(tool.inputSchema.properties ?? {})).toEqual(["ad_id"]);
   });
 
   it("costs exactly one request, and never fans out over what it read", async () => {
@@ -118,7 +121,7 @@ describe("the deleted-ad guard", () => {
     const client = await connect(serving(fixture("search-page-1"), "https://www.kleinanzeigen.de/"));
     const raw = await client.callTool({ name: "get_listing", arguments: { ad_id: "1000000000" } });
     expect(raw.isError).toBeFalsy();
-    const { fetched_at, stale, source_url, ...result } = raw.structuredContent as unknown as GetListingResult;
+    const { fetched_at, stale, source_url, ...result } = structured(GetListingResultSchema, raw);
     expect(ListingResultSchema.parse(result)).toEqual({ status: "gone" });
     expect(typeof fetched_at).toBe("string");
     expect(stale).toBe(false);

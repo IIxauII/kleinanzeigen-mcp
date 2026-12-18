@@ -1,18 +1,20 @@
 import { describe, expect, it } from "vitest";
 import type { CategoryTree } from "../categories/category-tree.ts";
-import {
-  DIRECTORY_PAGE_SIZE,
-  directoryRequest,
-  findShopArgsSchema,
-  type FindShopArgs,
-} from "./directory-request.ts";
+import { DIRECTORY_PAGE_SIZE, directoryRequest, findShopArgsSchema, type FindShopArgs } from "./directory-request.ts";
 
 const TREE: CategoryTree = [
-  { category_id: 210, name: "Auto, Rad & Boot", slug: "auto-rad-boot", path: "auto-rad-boot", parent_id: null, parent_name: null },
+  {
+    category_id: 210,
+    name: "Auto, Rad & Boot",
+    slug: "auto-rad-boot",
+    path: "auto-rad-boot",
+    parent_id: null,
+    parent_name: null,
+  },
 ];
 
 /** A reader that fails the test if it is read at all — laziness is the assertion. */
-const never = <T>(what: string) => (): T => {
+const never = (what: string) => (): never => {
   throw new Error(`the ${what} was read`);
 };
 
@@ -20,14 +22,14 @@ const parse = (args: unknown): FindShopArgs => findShopArgsSchema(() => TREE).pa
 
 describe("find_shop's arguments", () => {
   it("refuses an argument the surface does not have, rather than ignoring it", () => {
-    expect(() => parse({ name: "decathlon", page_size: 20 })).toThrow();
-    expect(() => parse({ name: "decathlon", view: "TILE" })).toThrow();
-    expect(() => parse({ name: "decathlon", search_scope: "BRANDING" })).toThrow();
+    expect(() => parse({ name: "decathlon", page_size: 20 })).toThrow(/unrecognized_keys/u);
+    expect(() => parse({ name: "decathlon", view: "TILE" })).toThrow(/unrecognized_keys/u);
+    expect(() => parse({ name: "decathlon", search_scope: "BRANDING" })).toThrow(/unrecognized_keys/u);
   });
 
   it("takes a name, and refuses an empty one", () => {
     expect(parse({ name: "decathlon" })).toEqual({ name: "decathlon" });
-    expect(() => parse({ name: "" })).toThrow();
+    expect(() => parse({ name: "" })).toThrow(/too_small/u);
   });
 
   it("accepts a category id the bundled tree knows", () => {
@@ -52,14 +54,14 @@ describe("find_shop's arguments", () => {
   });
 
   it("reads the bundled tree only when a category id was given", () => {
-    const lazy = findShopArgsSchema(never<CategoryTree>("category tree"));
+    const lazy = findShopArgsSchema(never("category tree"));
     expect(lazy.parse({ name: "decathlon", page: 3 })).toEqual({ name: "decathlon", page: 3 });
     expect(lazy.parse({ name: "x", location_id: 3331 })).toEqual({ name: "x", location_id: 3331 });
   });
 
   it("takes a 1-based page and refuses page 0", () => {
     expect(parse({ name: "x", page: 7 })).toEqual({ name: "x", page: 7 });
-    expect(() => parse({ name: "x", page: 0 })).toThrow();
+    expect(() => parse({ name: "x", page: 0 })).toThrow(/too_small/u);
   });
 });
 

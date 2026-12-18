@@ -37,8 +37,5 @@ export function readBundledDatasets(): BundledDatasets {
  * was never looked for cannot appear in it.
  */
 export async function runDriftCheck(get: Get, bundled: BundledDatasets): Promise<DatasetReport[]> {
-  return [
-    await checkCategoryDrift(get, bundled.categories),
-    await checkLocationDrift(get, bundled.locations),
-  ];
+  return [await checkCategoryDrift(get, bundled.categories), await checkLocationDrift(get, bundled.locations)];
 }

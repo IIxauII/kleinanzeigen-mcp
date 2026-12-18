@@ -7,6 +7,7 @@ import { checkCategoryDrift } from "./categories.ts";
 import { checkLocationDrift } from "./locations.ts";
 import { driftExitCode, formatReport } from "./report.ts";
 import { readBundledDatasets, runDriftCheck } from "./run.ts";
+import { containing } from "../../tests/support.ts";
 
 /** The sixteen federal states the katalog root lists, with one locality each. */
 const STATES: Place[] = Array.from({ length: 16 }, (_, index) => ({
@@ -21,16 +22,12 @@ const LOCALITIES = new Map<number, Place[]>(
 const CATEGORY_IDS = [210, 216, 217];
 
 function categoriesSitemap(ids: readonly number[]): string {
-  const entries = ids
-    .map((id) => `<url><loc>https://www.kleinanzeigen.de/s-c${id}/c${id}</loc></url>`)
-    .join("");
+  const entries = ids.map((id) => `<url><loc>https://www.kleinanzeigen.de/s-c${id}/c${id}</loc></url>`).join("");
   return `<?xml version="1.0"?><urlset>${entries}</urlset>`;
 }
 
 function citiesSitemap(ids: readonly number[]): string {
-  const entries = ids
-    .map((id) => `<url><loc>https://www.kleinanzeigen.de/s-l${id}/l${id}</loc></url>`)
-    .join("");
+  const entries = ids.map((id) => `<url><loc>https://www.kleinanzeigen.de/s-l${id}/l${id}</loc></url>`).join("");
   return `<?xml version="1.0"?><urlset>${entries}</urlset>`;
 }
 
@@ -60,17 +57,17 @@ function fakeSite(options: SiteOptions = {}): FakeSite {
     [
       CITIES_SITEMAP_URL,
       citiesSitemap(
-        options.sitemapLocationIds ??
-          [...states.map((state) => state.id), ...[...localities.values()].flat().map((p) => p.id)],
+        options.sitemapLocationIds ?? [
+          ...states.map((state) => state.id),
+          ...[...localities.values()].flat().map((p) => p.id),
+        ],
       ),
     ],
     [KATALOG_URL, katalogPage(states)],
-    ...states.map(
-      (state): [string, string] => [
-        `${KATALOG_URL}?locationId=${state.id}`,
-        katalogPage(localities.get(state.id) ?? []),
-      ],
-    ),
+    ...states.map((state): [string, string] => [
+      `${KATALOG_URL}?locationId=${state.id}`,
+      katalogPage(localities.get(state.id) ?? []),
+    ]),
   ]);
 
   const urls: string[] = [];
@@ -78,13 +75,11 @@ function fakeSite(options: SiteOptions = {}): FakeSite {
     urls,
     get: (url) => {
       urls.push(url);
-      if (options.refuse?.includes(url)) {
+      if (options.refuse?.includes(url) === true) {
         return Promise.reject(new SiteError(`GET ${url} answered 503`));
       }
       const body = pages.get(url);
-      return body === undefined
-        ? Promise.reject(new SiteError(`GET ${url} answered 404`))
-        : Promise.resolve(body);
+      return body === undefined ? Promise.reject(new SiteError(`GET ${url} answered 404`)) : Promise.resolve(body);
     },
   };
 }
@@ -93,9 +88,7 @@ const bundledCategories = (ids: readonly number[] = CATEGORY_IDS): Map<number, s
   new Map(ids.map((id) => [id, `c${id}`]));
 
 const bundledLocations = (): Map<number, string> =>
-  new Map(
-    [...STATES, ...[...LOCALITIES.values()].flat()].map((place) => [place.id, place.name]),
-  );
+  new Map([...STATES, ...[...LOCALITIES.values()].flat()].map((place) => [place.id, place.name]));
 
 const bundled = () => ({ categories: bundledCategories(), locations: bundledLocations() });
 
@@ -139,7 +132,7 @@ describe("the category leg", () => {
     const site = fakeSite({ categoryIds: [] });
     expect(await checkCategoryDrift(site.get, bundledCategories())).toMatchObject({
       outcome: "unavailable",
-      message: expect.stringContaining("listed no categories"),
+      message: containing("listed no categories"),
     });
   });
 
@@ -157,11 +150,7 @@ describe("the location leg", () => {
     const site = fakeSite();
     await checkLocationDrift(site.get, bundledLocations());
     expect(site.urls).toHaveLength(18);
-    expect(site.urls.slice(0, 3)).toEqual([
-      CITIES_SITEMAP_URL,
-      KATALOG_URL,
-      `${KATALOG_URL}?locationId=100`,
-    ]);
+    expect(site.urls.slice(0, 3)).toEqual([CITIES_SITEMAP_URL, KATALOG_URL, `${KATALOG_URL}?locationId=100`]);
   });
 
   it("is clean when both the ids and the German names agree", async () => {
@@ -176,8 +165,7 @@ describe("the location leg", () => {
   it("catches a rename, which the cities sitemap alone never could", async () => {
     // The reason the katalog walk is not optional: the sitemap carries ids and
     // no names, so l1000 renamed is invisible to it (SPEC 7, ADR-0004).
-    const localities = new Map(LOCALITIES);
-    localities.set(100, [{ id: 1000, name: "Ort in Land 0, umbenannt" }]);
+    const localities = new Map([...LOCALITIES, [100, [{ id: 1000, name: "Ort in Land 0, umbenannt" }]]]);
     const site = fakeSite({ localities });
     expect(await checkLocationDrift(site.get, bundledLocations())).toMatchObject({
       outcome: "drifted",
@@ -188,8 +176,7 @@ describe("the location leg", () => {
   });
 
   it("catches a locality the katalog dropped, which breaks find_location for it", async () => {
-    const localities = new Map(LOCALITIES);
-    localities.set(100, [{ id: 1001, name: "Neuer Ort" }]);
+    const localities = new Map([...LOCALITIES, [100, [{ id: 1001, name: "Neuer Ort" }]]]);
     const site = fakeSite({ localities, sitemapLocationIds: [1001] });
     expect(await checkLocationDrift(site.get, bundledLocations())).toMatchObject({
       outcome: "drifted",
@@ -220,8 +207,7 @@ describe("the location leg", () => {
   });
 
   it("fails a katalog page that answers 200 with no location on it", async () => {
-    const localities = new Map(LOCALITIES);
-    localities.set(105, []);
+    const localities = new Map([...LOCALITIES, [105, []]]);
     const site = fakeSite({ localities });
     expect(await checkLocationDrift(site.get, bundledLocations())).toMatchObject({
       outcome: "unavailable",
@@ -270,8 +256,7 @@ describe("one run over both datasets", () => {
   it("checks the locations even when the categories leg never reached the site", async () => {
     // Real drift is never swallowed by the other half's failure: the exit is 2,
     // and the location drift is still in the report as drift (SPEC 7).
-    const localities = new Map(LOCALITIES);
-    localities.set(100, [{ id: 1000, name: "Umbenannt" }]);
+    const localities = new Map([...LOCALITIES, [100, [{ id: 1000, name: "Umbenannt" }]]]);
     const site = fakeSite({ localities, refuse: [CATEGORIES_SITEMAP_URL] });
     const reports = await runDriftCheck(site.get, bundled());
 

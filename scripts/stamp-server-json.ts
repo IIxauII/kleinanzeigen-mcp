@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { z } from "zod";
+import { readPackageJson } from "./lib/package-json.ts";
 import { assertPublishableVersion } from "./lib/version.ts";
 import { defaultMcpbPath, mcpbAssetName } from "./pack-mcpb.ts";
 
 const ROOT = new URL("../", import.meta.url);
-const pkg = JSON.parse(readFileSync(new URL("package.json", ROOT), "utf8"));
+const pkg = readPackageJson();
 
 /**
  * What `server.json` carries in `fileSha256` while it sits in the repository.
@@ -25,29 +27,33 @@ export const PLACEHOLDER_SHA256 = "0".repeat(64);
  * that treats the two channels differently — the MCPB hash and URL — is
  * exhaustive at the type level instead of stringly-typed.
  */
-export interface ServerPackage {
-  registryType: "npm" | "mcpb";
-  identifier: string;
-  version: string;
-  fileSha256?: string;
-  transport: { type: string };
-}
+const ServerPackageSchema = z.strictObject({
+  registryType: z.enum(["npm", "mcpb"]),
+  identifier: z.string(),
+  version: z.string(),
+  fileSha256: z.string().optional(),
+  transport: z.strictObject({ type: z.string() }),
+});
+
+export type ServerPackage = z.infer<typeof ServerPackageSchema>;
 
 /**
  * The submission, as far as this project fills it in. Narrower than the
  * registry's schema on purpose: the fields here are the ones SPEC 8.7 names, so
- * a key arriving from somewhere else is a question rather than a silent pass.
+ * a key arriving from somewhere else is refused rather than silently passed on.
  */
-export interface ServerJson {
-  $schema: string;
-  name: string;
-  title: string;
-  description: string;
-  version: string;
-  repository: { url: string; source: string };
-  websiteUrl: string;
-  packages: ServerPackage[];
-}
+export const ServerJsonSchema = z.strictObject({
+  $schema: z.string(),
+  name: z.string(),
+  title: z.string(),
+  description: z.string(),
+  version: z.string(),
+  repository: z.strictObject({ url: z.string(), source: z.string() }),
+  websiteUrl: z.string(),
+  packages: z.array(ServerPackageSchema),
+});
+
+export type ServerJson = z.infer<typeof ServerJsonSchema>;
 
 /**
  * The file `mcp-publisher` reads, and the one the stamp rewrites in place.
@@ -102,7 +108,7 @@ export function stampServerJson({
   // Before the disk work: a release input the registry would mangle fails here
   // rather than after a build's worth of hashing.
   assertPublishableVersion(version);
-  const base: ServerJson = JSON.parse(readFileSync(serverJson, "utf8"));
+  const base = ServerJsonSchema.parse(JSON.parse(readFileSync(serverJson, "utf8")));
   const bundle = asset ?? defaultMcpbPath(version);
   if (!existsSync(bundle)) {
     // Hashing nothing is not an option and neither is leaving the placeholder:
@@ -120,7 +126,7 @@ export function stampServerJson({
 // package before this runs — and the argument is what keeps that true if
 // anyone reorders them: a stamp that silently used the previous version would
 // publish a listing pointing at a tag and an asset that do not exist.
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] === import.meta.filename) {
   const [version] = process.argv.slice(2);
   console.log(SERVER_JSON_PATH, stampServerJson(version === undefined ? {} : { version }).version);
 }

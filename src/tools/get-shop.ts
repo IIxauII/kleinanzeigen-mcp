@@ -16,7 +16,7 @@ export const GET_SHOP_DESCRIPTION =
 
 const SHOP_STATUSES = ["ok", "gone"] as const;
 
-const OutputSchema = z.object({
+export const GetShopResultSchema = z.object({
   ...ENVELOPE_OUTPUT_SHAPE,
   /** `gone` is a normal result: the slug named no shop (see `parse-shop-page.ts`). */
   status: z.enum(SHOP_STATUSES),
@@ -43,7 +43,7 @@ const OutputSchema = z.object({
   count: z.number().int().nonnegative(),
 });
 
-export type GetShopResult = z.infer<typeof OutputSchema>;
+export type GetShopResult = z.infer<typeof GetShopResultSchema>;
 
 /**
  * Profile and inventory for one commercial seller, **one request per call**
@@ -114,15 +114,13 @@ export function registerGetShop(server: McpServer): void {
       description: GET_SHOP_DESCRIPTION,
       annotations: READS_LIVE_SITE,
       inputSchema: GetShopArgsSchema,
-      outputSchema: OutputSchema,
+      outputSchema: GetShopResultSchema,
     },
     async (args: GetShopArgs) => {
       const page = args.page ?? 1;
       const fromIsland = page === 1 && !isFiltered(args);
       try {
-        const result = fromIsland
-          ? await fromShopPage(args.shop_slug, page)
-          : await fromInventoryRpc(args, page);
+        const result = fromIsland ? await fromShopPage(args.shop_slug, page) : await fromInventoryRpc(args, page);
         // **No slug.** §6.4 keeps seller names out of the log, and a shop slug
         // is a seller's name in handle form — `search_listings` logs neither
         // its keyword nor its location for the same reason. The `fetch` line's

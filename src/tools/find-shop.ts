@@ -19,7 +19,7 @@ import { toolError, toolResult } from "./tool-result.ts";
 export const FIND_SHOP_DESCRIPTION =
   "Shop slugs for COMMERCIAL sellers matching a name. Makes a live request,\nunlike the other resolvers. A match may be a mention in a shop's profile\ntext rather than its name, so check before using one.";
 
-const OutputSchema = z.object({
+export const FindShopResultSchema = z.object({
   ...ENVELOPE_OUTPUT_SHAPE,
   /**
    * **Always a list, and never auto-selected — not even at a count of one.**
@@ -44,7 +44,7 @@ const OutputSchema = z.object({
   page_size: z.literal(DIRECTORY_PAGE_SIZE),
 });
 
-export type FindShopResult = z.infer<typeof OutputSchema>;
+export type FindShopResult = z.infer<typeof FindShopResultSchema>;
 
 /**
  * The odd resolver out: **one live request**, subject to the same limiter, the
@@ -73,7 +73,7 @@ export function registerFindShop(server: McpServer, readCategoryTree: () => Cate
       // prefix the other two share (SPEC 4.6).
       annotations: READS_LIVE_SITE,
       inputSchema: findShopArgsSchema(readCategoryTree),
-      outputSchema: OutputSchema,
+      outputSchema: FindShopResultSchema,
     },
     async (args: FindShopArgs) => {
       const request = directoryRequest(args);

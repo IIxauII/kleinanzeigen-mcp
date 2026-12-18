@@ -25,10 +25,7 @@ const FEDERAL_STATES = 16;
  * that just refused one learn nothing and are not polite. The other dataset is
  * still checked, and this one is reported as `unavailable`.
  */
-export async function checkLocationDrift(
-  get: Get,
-  bundled: ReadonlyMap<number, string>,
-): Promise<DatasetReport> {
+export async function checkLocationDrift(get: Get, bundled: ReadonlyMap<number, string>): Promise<DatasetReport> {
   try {
     const { slugs } = readCitySitemap(await get(CITIES_SITEMAP_URL));
     const states = readKatalog(await get(KATALOG_URL), "federal states");
@@ -37,17 +34,12 @@ export async function checkLocationDrift(
     // walk beneath it would be diffing something else. It is reported as a leg
     // that learnt nothing rather than as sixteen states' worth of drift.
     if (states.length !== FEDERAL_STATES) {
-      throw new SiteError(
-        `the catalogue listed ${states.length} federal states, not ${FEDERAL_STATES}`,
-      );
+      throw new SiteError(`the catalogue listed ${states.length} federal states, not ${FEDERAL_STATES}`);
     }
 
     const names = new Map<number, string>(states.map((state) => [state.id, state.name]));
     for (const state of states) {
-      const children = readKatalog(
-        await get(`${KATALOG_URL}?locationId=${state.id}`),
-        `localities in ${state.name}`,
-      );
+      const children = readKatalog(await get(`${KATALOG_URL}?locationId=${state.id}`), `localities in ${state.name}`);
       for (const child of children) names.set(child.id, child.name);
     }
 

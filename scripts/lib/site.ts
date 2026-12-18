@@ -56,16 +56,16 @@ export type GetOptions = {
  * The gap lives in the returned closure, so two legs of the same run cannot
  * overlap by being started from different modules.
  */
-export function createGet({
-  gapMs = REQUEST_GAP_MS,
-  fetchImpl = fetch,
-  onRequest = note,
-}: GetOptions = {}): Get {
+export function createGet({ gapMs = REQUEST_GAP_MS, fetchImpl = fetch, onRequest = note }: GetOptions = {}): Get {
   let lastRequestAt = 0;
 
   return async (url) => {
     const wait = lastRequestAt + gapMs - Date.now();
-    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    if (wait > 0) {
+      await new Promise((resolve) => {
+        setTimeout(resolve, wait);
+      });
+    }
     lastRequestAt = Date.now();
 
     let response: Response;

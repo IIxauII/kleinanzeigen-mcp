@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { group } from "./capture-group.ts";
 
 const SPEC = new URL("../SPEC.md", import.meta.url);
 
@@ -15,7 +16,7 @@ export function specSection(section: string): string {
   const heading = section.replaceAll(".", "\\.");
   const body = new RegExp(`### ${heading} [^\\n]*\\n([\\s\\S]*?)\\n---\\n`, "u").exec(spec());
   if (body === null) throw new Error(`SPEC ${section} is no longer a section of its own`);
-  return body[1]!;
+  return group(body, 1);
 }
 
 /** The whole spec, for the pins that match across sections. */

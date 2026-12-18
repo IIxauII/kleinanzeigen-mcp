@@ -9,4 +9,4 @@ import type * as cheerio from "cheerio";
 export type Selection = ReturnType<ReturnType<cheerio.CheerioAPI["root"]>["find"]>;
 
 /** A node's text, with the site's deep indentation collapsed to single spaces. */
-export const text = (node: Selection): string => node.text().replace(/\s+/gu, " ").trim();
+export const text = (node: Selection): string => node.text().replaceAll(/\s+/gu, " ").trim();

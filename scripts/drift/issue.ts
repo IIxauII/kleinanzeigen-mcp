@@ -38,10 +38,7 @@ export type TrackingIssue = { title: string; body: string };
  * `runUrl` is the Actions run that produced the report; it is optional because
  * a maintainer running this by hand has no run to link.
  */
-export function trackingIssue(
-  reports: readonly DatasetReport[],
-  runUrl?: string,
-): TrackingIssue | null {
+export function trackingIssue(reports: readonly DatasetReport[], runUrl?: string): TrackingIssue | null {
   const driftedDatasets = reports.filter((report) => report.outcome === "drifted");
   if (driftedDatasets.length === 0) return null;
 

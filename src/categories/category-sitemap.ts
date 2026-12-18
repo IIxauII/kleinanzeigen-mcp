@@ -1,4 +1,5 @@
 import * as cheerio from "cheerio";
+import { group } from "../capture-group.ts";
 import { ParseError } from "../fetch/errors.ts";
 
 /**
@@ -15,7 +16,7 @@ export type CategorySitemapEntry = {
   path: string;
 };
 
-const CATEGORY_LOC = /^https:\/\/www\.kleinanzeigen\.de\/s-(.+)\/c(\d+)$/;
+const CATEGORY_LOC = /^https:\/\/www\.kleinanzeigen\.de\/s-(.+)\/c(\d+)$/u;
 
 /**
  * Every category the sitemap lists, in its own depth-first order — which is
@@ -38,8 +39,8 @@ export function parseCategorySitemap(xml: string): CategorySitemapEntry[] {
       const loc = $(element).text().trim();
       const match = CATEGORY_LOC.exec(loc);
       if (match === null) throw new ParseError(`unrecognised sitemap entry ${loc}`);
-      const slug = match[1]!;
-      const id = Number(match[2]!);
+      const slug = group(match, 1);
+      const id = Number(group(match, 2));
       return { category_id: id, slug, path: `/s-${slug}/c${id}` };
     });
 
