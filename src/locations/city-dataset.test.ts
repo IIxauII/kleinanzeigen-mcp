@@ -58,9 +58,7 @@ describe("the bundled city dataset", () => {
 
   it("gives every locality one of the sixteen states", () => {
     const dataset = loadCityDataset(BUNDLED);
-    const states = new Set(
-      dataset.filter((location) => location.level === "state").map((location) => location.name),
-    );
+    const states = new Set(dataset.filter((location) => location.level === "state").map((location) => location.name));
     for (const location of dataset) {
       expect(states, `l${location.location_id} sits in ${location.state}`).toContain(location.state);
     }

@@ -267,9 +267,7 @@ describe("the deleted-ad guard", () => {
     // listing" is an answer — including when the redirects came to rest on a
     // host that is not the site's.
     for (const finalUrl of ["", "https://kleinanzeigen.de.example.com/s-anzeige/x/3400000002"]) {
-      expect(() => parseListingPage(fixture("listing-wanted"), { finalUrl, ad_id: "3400000002" })).toThrow(
-        ParseError,
-      );
+      expect(() => parseListingPage(fixture("listing-wanted"), { finalUrl, ad_id: "3400000002" })).toThrow(ParseError);
     }
   });
 

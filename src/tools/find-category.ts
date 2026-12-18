@@ -15,7 +15,7 @@ export const FIND_CATEGORY_DESCRIPTION =
 // is refused rather than stripped, so a caller that invents `limit` or `depth`
 // is told, instead of reading an unfiltered list as a filtered one (SPEC 2.6).
 const inputSchema = z.strictObject({
-  query: z.string().describe("A German category name, optionally qualified as \"Parent > Child\"."),
+  query: z.string().describe('A German category name, optionally qualified as "Parent > Child".'),
 });
 
 const outputSchema = z.object({

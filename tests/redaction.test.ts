@@ -118,14 +118,18 @@ describe("every committed fixture", () => {
   });
 
   it("carries no phone number", () => {
-    expect(leaks((body, _name, report) => {
-      for (const [match] of body.matchAll(PHONE)) report(match);
-    })).toEqual([]);
+    expect(
+      leaks((body, _name, report) => {
+        for (const [match] of body.matchAll(PHONE)) report(match);
+      }),
+    ).toEqual([]);
   });
 
   it("carries no e-mail address", () => {
-    expect(leaks((body, _name, report) => {
-      for (const [match] of body.matchAll(EMAIL)) report(match);
-    })).toEqual([]);
+    expect(
+      leaks((body, _name, report) => {
+        for (const [match] of body.matchAll(EMAIL)) report(match);
+      }),
+    ).toEqual([]);
   });
 });

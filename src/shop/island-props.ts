@@ -88,10 +88,7 @@ export function decodeIslandProps(raw: string, island: string): Record<string, u
  * nothing to render** — a shop with no profile actions carries no
  * `ProfileActions` — and a missing island is the page saying so.
  */
-export function islandProps(
-  $: cheerio.CheerioAPI,
-  island: string,
-): Record<string, unknown> | null {
+export function islandProps($: cheerio.CheerioAPI, island: string): Record<string, unknown> | null {
   for (const element of $.root().find("astro-island").toArray()) {
     const node = $(element);
     if (islandName(node.attr("opts")) !== island) continue;

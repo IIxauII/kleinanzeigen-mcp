@@ -175,7 +175,7 @@ describe("the packed MCPB bundle", () => {
     expect(tree(unpacked).sort()).toEqual(expected);
   });
 
-  it("keeps `\"type\": \"module\"` beside the entry, so no cold start warns", () => {
+  it('keeps `"type": "module"` beside the entry, so no cold start warns', () => {
     // The whole reason `package.json` is in the bundle: without it Node
     // reparses the ESM entry by syntax detection and emits
     // MODULE_TYPELESS_PACKAGE_JSON on stderr every time.

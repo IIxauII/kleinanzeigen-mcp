@@ -1,7 +1,4 @@
-import {
-  CATEGORIES_SITEMAP_URL,
-  parseCategorySitemap,
-} from "../../src/categories/category-sitemap.ts";
+import { CATEGORIES_SITEMAP_URL, parseCategorySitemap } from "../../src/categories/category-sitemap.ts";
 import type { Get } from "../lib/site.ts";
 import { reportFor, unavailable, type DatasetReport } from "./report.ts";
 
@@ -19,10 +16,7 @@ import { reportFor, unavailable, type DatasetReport } from "./report.ts";
  * never thrown: a check that failed because the site is down has learnt
  * nothing, which is not the same as having learnt that the bundle is fine.
  */
-export async function checkCategoryDrift(
-  get: Get,
-  bundled: ReadonlyMap<number, string>,
-): Promise<DatasetReport> {
+export async function checkCategoryDrift(get: Get, bundled: ReadonlyMap<number, string>): Promise<DatasetReport> {
   try {
     const live = parseCategorySitemap(await get(CATEGORIES_SITEMAP_URL));
     return reportFor("categories", bundled, {

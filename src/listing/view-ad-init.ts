@@ -52,7 +52,10 @@ export const VIEW_AD_INIT = /Belen\.Search\.ViewAdView\.init\(\{([\s\S]*?)\n\s*\
 
 /** The site quotes strings both ways inside one call, and spaces them both ways too. */
 const readString = (block: string, key: string): string | null =>
-  new RegExp(`\\b${key}\\s*:\\s*(?:'([^']*)'|"([^"]*)")`, "u").exec(block)?.slice(1).find((value) => value !== undefined) ?? null;
+  new RegExp(`\\b${key}\\s*:\\s*(?:'([^']*)'|"([^"]*)")`, "u")
+    .exec(block)
+    ?.slice(1)
+    .find((value) => value !== undefined) ?? null;
 
 const readBoolean = (block: string, key: string): boolean | null => {
   const read = new RegExp(`\\b${key}\\s*:\\s*(true|false)\\b`, "u").exec(block);

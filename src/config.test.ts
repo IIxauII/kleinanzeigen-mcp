@@ -56,9 +56,9 @@ describe("there is no second knob", () => {
   });
 
   it("names no other KLEINANZEIGEN_ variable anywhere in the source", () => {
-    const named = sources(SRC).flatMap((path) => [
-      ...readFileSync(path, "utf8").matchAll(/KLEINANZEIGEN_[A-Z_]+/g),
-    ].map((match) => match[0]));
+    const named = sources(SRC).flatMap((path) =>
+      [...readFileSync(path, "utf8").matchAll(/KLEINANZEIGEN_[A-Z_]+/g)].map((match) => match[0]),
+    );
     expect([...new Set(named)]).toEqual([RATE_LIMIT_ENV_VAR]);
   });
 });

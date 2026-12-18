@@ -79,7 +79,9 @@ const isRetryableStatus = (status: number): boolean => status === 429 || status 
  * caller's string through (SPEC 4.5, 6.1).
  */
 const stableBody = (body: PostBody): string =>
-  JSON.stringify(Object.fromEntries(Object.entries(body).sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))));
+  JSON.stringify(
+    Object.fromEntries(Object.entries(body).sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))),
+  );
 
 /** Anything thrown that is not already one failed attempt becomes one, keeping its reason. */
 function asFailure(error: unknown): RequestFailure {
@@ -179,12 +181,7 @@ export function createFetchCore(options: FetchCoreOptions): FetchCore {
 
     if (!response.ok) {
       const status = response.status;
-      throw new RequestFailure(
-        "http_error",
-        `HTTP ${status}`,
-        isRetryableStatus(status),
-        retryAfterMs(response),
-      );
+      throw new RequestFailure("http_error", `HTTP ${status}`, isRetryableStatus(status), retryAfterMs(response));
     }
 
     try {

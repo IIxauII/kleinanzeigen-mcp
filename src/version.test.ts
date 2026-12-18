@@ -9,7 +9,5 @@ it("keeps VERSION in step with package.json", () => {
 });
 
 it("names the project and links to it in the User-Agent", () => {
-  expect(USER_AGENT).toBe(
-    `kleinanzeigen-mcp/${VERSION} (+https://github.com/IIxauII/kleinanzeigen-mcp)`,
-  );
+  expect(USER_AGENT).toBe(`kleinanzeigen-mcp/${VERSION} (+https://github.com/IIxauII/kleinanzeigen-mcp)`);
 });

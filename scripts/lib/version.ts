@@ -13,6 +13,8 @@ const PUBLISHABLE_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-
  */
 export function assertPublishableVersion(version: string): void {
   if (!PUBLISHABLE_VERSION.test(version)) {
-    throw new Error(`\`${version}\` is not a version the release channels would accept: ranges and \`latest\` are rejected`);
+    throw new Error(
+      `\`${version}\` is not a version the release channels would accept: ranges and \`latest\` are rejected`,
+    );
   }
 }

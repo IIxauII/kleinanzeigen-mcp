@@ -144,7 +144,8 @@ describe("the release configuration", () => {
 
   const options = (name: string, key?: string): Record<string, unknown> => {
     const found = plugins[at(name, key)];
-    if (found === undefined) throw new Error(`${name}${key === undefined ? "" : ` (${key})`} is not in the plugin list`);
+    if (found === undefined)
+      throw new Error(`${name}${key === undefined ? "" : ` (${key})`} is not in the plugin list`);
     return found[1];
   };
 
@@ -507,7 +508,8 @@ describe("the registry publish", () => {
     ].join("\n");
 
   /** The other failure in the same step, the one this project expects to meet. */
-  const casing403 = "Error: publish failed: server returned status 403: you do not have permission to publish this server";
+  const casing403 =
+    "Error: publish failed: server returned status 403: you do not have permission to publish this server";
 
   const LOGGED_IN: PublisherRun = { code: 0, output: "logged in" };
 
@@ -552,7 +554,10 @@ describe("the registry publish", () => {
     // this step uses, and a 401 from an expired one is not a propagation 400,
     // so nothing would retry it: the same unrecoverable last-step failure #84
     // is about, wearing a different status code.
-    const run = publisher([{ code: 1, output: propagation400("9.9.9") }, { code: 0, output: "published" }]);
+    const run = publisher([
+      { code: 1, output: propagation400("9.9.9") },
+      { code: 0, output: "published" },
+    ]);
 
     const settled = publishToRegistry("9.9.9", { run, onAttempt: quiet });
     await vi.advanceTimersByTimeAsync(PUBLISH_RETRY_MS);
@@ -574,7 +579,10 @@ describe("the registry publish", () => {
   });
 
   it("retries the propagation 400 the registry asks the caller to retry", async () => {
-    const run = publisher([{ code: 1, output: propagation400("9.9.9") }, { code: 0, output: "published" }]);
+    const run = publisher([
+      { code: 1, output: propagation400("9.9.9") },
+      { code: 0, output: "published" },
+    ]);
 
     const settled = publishToRegistry("9.9.9", { run, onAttempt: quiet });
     await vi.advanceTimersByTimeAsync(PUBLISH_RETRY_MS);

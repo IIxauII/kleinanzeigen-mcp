@@ -57,15 +57,11 @@ export const SearchQuerySchema = z
       "location and location_id are mutually exclusive: they resolve at different stages, so the result would silently be one or the other",
     path: ["location"],
   })
-  .refine(
-    (query) =>
-      query.radius === undefined || query.location !== undefined || query.location_id !== undefined,
-    {
-      message:
-        "radius requires location or location_id: a radius with nothing to be a radius of returns a nationwide result the caller believes was scoped",
-      path: ["radius"],
-    },
-  );
+  .refine((query) => query.radius === undefined || query.location !== undefined || query.location_id !== undefined, {
+    message:
+      "radius requires location or location_id: a radius with nothing to be a radius of returns a nationwide result the caller believes was scoped",
+    path: ["radius"],
+  });
 
 export type SearchQuery = z.infer<typeof SearchQuerySchema>;
 

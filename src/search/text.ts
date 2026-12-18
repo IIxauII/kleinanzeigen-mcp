@@ -7,5 +7,4 @@
 export const collapse = (value: string): string => value.replace(/\s+/gu, " ").trim();
 
 /** `39.183` → `39183`, `1.234,5` → `1234.5`. Grouping is `.`, the decimal is `,`. */
-export const germanNumber = (value: string): number =>
-  Number(value.replaceAll(".", "").replace(",", "."));
+export const germanNumber = (value: string): number => Number(value.replaceAll(".", "").replace(",", "."));

@@ -23,10 +23,7 @@ async function connect(fetchImpl: FetchImpl, readCityDataset = dataset): Promise
   configureFetchCore({ rateLimitMs: 0, fetchImpl });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test-client", version: "0.0.0" });
-  await Promise.all([
-    createServer({ readCityDataset }).connect(serverTransport),
-    client.connect(clientTransport),
-  ]);
+  await Promise.all([createServer({ readCityDataset }).connect(serverTransport), client.connect(clientTransport)]);
   return client;
 }
 
@@ -129,9 +126,7 @@ describe("search_listings over MCP", () => {
     // regardless, and `c216` silently ranks by `MOBILEDE_RECOMMENDED` (SPEC 4.1).
     const client = await connect(serving(fixture("search-page-1")));
     expect((await search(client, { keywords: "fahrrad" })).sort).toBeNull();
-    expect((await search(client, { keywords: "rad", sort: "PRICE_AMOUNT" })).sort).toBe(
-      "PRICE_AMOUNT",
-    );
+    expect((await search(client, { keywords: "rad", sort: "PRICE_AMOUNT" })).sort).toBe("PRICE_AMOUNT");
   });
 });
 
@@ -143,9 +138,7 @@ describe("the location the site resolved for itself", () => {
     // No pick: naming one would be the same silent choice this field exposes.
     expect(location_resolution?.resolved_to).toBeNull();
     expect(location_resolution?.alternatives.length).toBeGreaterThan(1);
-    expect(location_resolution?.alternatives.map((one) => one.label)).toContain(
-      "Bayern > Neustadt",
-    );
+    expect(location_resolution?.alternatives.map((one) => one.label)).toContain("Bayern > Neustadt");
   });
 
   it("resolves an unambiguous name", async () => {

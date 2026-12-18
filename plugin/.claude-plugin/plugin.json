@@ -9,12 +9,5 @@
   "homepage": "https://github.com/IIxauII/kleinanzeigen-mcp",
   "repository": "https://github.com/IIxauII/kleinanzeigen-mcp",
   "license": "Unlicense",
-  "keywords": [
-    "mcp",
-    "model-context-protocol",
-    "kleinanzeigen",
-    "classifieds",
-    "germany",
-    "read-only"
-  ]
+  "keywords": ["mcp", "model-context-protocol", "kleinanzeigen", "classifieds", "germany", "read-only"]
 }

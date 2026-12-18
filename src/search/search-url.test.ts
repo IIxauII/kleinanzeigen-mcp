@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { REACHABLE } from "./ceiling.ts";
-import {
-  isDegenerateForm,
-  searchUrl,
-  SearchQuerySchema,
-  SHIPPING_CARRIERS,
-  SORTS,
-} from "./search-url.ts";
+import { isDegenerateForm, searchUrl, SearchQuerySchema, SHIPPING_CARRIERS, SORTS } from "./search-url.ts";
 
 const query = (url: string) => new URL(url).searchParams;
 const path = (url: string) => new URL(url).pathname;
@@ -131,12 +125,16 @@ describe("the filters the site answers server-side", () => {
     // mechanism the first two filters key on — and "ships by DHL" ∩ "pickup
     // only" is empty by construction. All three return nothing, and none is
     // "fixed" by dropping a parameter, which would answer a different question.
-    expect(
-      Object.fromEntries(query(searchUrl({ poster_type: "COMMERCIAL", shipping_carrier: "DHL" }))),
-    ).toEqual({ keywords: "", posterType: "COMMERCIAL", shippingCarrier: "DHL" });
-    expect(Object.fromEntries(query(searchUrl({ poster_type: "COMMERCIAL", buy_now: true })))).toEqual(
-      { keywords: "", posterType: "COMMERCIAL", buyNowEnabled: "true" },
-    );
+    expect(Object.fromEntries(query(searchUrl({ poster_type: "COMMERCIAL", shipping_carrier: "DHL" })))).toEqual({
+      keywords: "",
+      posterType: "COMMERCIAL",
+      shippingCarrier: "DHL",
+    });
+    expect(Object.fromEntries(query(searchUrl({ poster_type: "COMMERCIAL", buy_now: true })))).toEqual({
+      keywords: "",
+      posterType: "COMMERCIAL",
+      buyNowEnabled: "true",
+    });
     expect(Object.fromEntries(query(searchUrl({ shipping: false, shipping_carrier: "HERMES" })))) //
       .toEqual({ keywords: "", shipping: "false", shippingCarrier: "HERMES" });
   });

@@ -8,13 +8,7 @@ import { log } from "../logging.ts";
 import { parseSearchPage } from "../search/parse-search-page.ts";
 import { SearchRowSchema } from "../search/search-row.ts";
 import { REACHABLE } from "../search/ceiling.ts";
-import {
-  isDegenerateForm,
-  searchUrl,
-  SearchQuerySchema,
-  SORTS,
-  type SearchQuery,
-} from "../search/search-url.ts";
+import { isDegenerateForm, searchUrl, SearchQuerySchema, SORTS, type SearchQuery } from "../search/search-url.ts";
 import { READS_LIVE_SITE } from "./annotations.ts";
 import { toolError, toolResult } from "./tool-result.ts";
 

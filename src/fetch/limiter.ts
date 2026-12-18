@@ -36,8 +36,7 @@ export function createLimiter(gapMs: number): Limiter {
   return {
     run<T>(request: () => Promise<T>, onWait?: OnWait): Promise<T> {
       const run = tail.then(async () => {
-        const waitMs =
-          lastFinishedAt === null ? 0 : Math.max(0, lastFinishedAt + gapMs - Date.now());
+        const waitMs = lastFinishedAt === null ? 0 : Math.max(0, lastFinishedAt + gapMs - Date.now());
         onWait?.(waitMs);
         if (waitMs > 0) await sleep(waitMs);
         try {

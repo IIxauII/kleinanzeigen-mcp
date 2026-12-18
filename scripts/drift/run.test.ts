@@ -21,16 +21,12 @@ const LOCALITIES = new Map<number, Place[]>(
 const CATEGORY_IDS = [210, 216, 217];
 
 function categoriesSitemap(ids: readonly number[]): string {
-  const entries = ids
-    .map((id) => `<url><loc>https://www.kleinanzeigen.de/s-c${id}/c${id}</loc></url>`)
-    .join("");
+  const entries = ids.map((id) => `<url><loc>https://www.kleinanzeigen.de/s-c${id}/c${id}</loc></url>`).join("");
   return `<?xml version="1.0"?><urlset>${entries}</urlset>`;
 }
 
 function citiesSitemap(ids: readonly number[]): string {
-  const entries = ids
-    .map((id) => `<url><loc>https://www.kleinanzeigen.de/s-l${id}/l${id}</loc></url>`)
-    .join("");
+  const entries = ids.map((id) => `<url><loc>https://www.kleinanzeigen.de/s-l${id}/l${id}</loc></url>`).join("");
   return `<?xml version="1.0"?><urlset>${entries}</urlset>`;
 }
 
@@ -60,17 +56,17 @@ function fakeSite(options: SiteOptions = {}): FakeSite {
     [
       CITIES_SITEMAP_URL,
       citiesSitemap(
-        options.sitemapLocationIds ??
-          [...states.map((state) => state.id), ...[...localities.values()].flat().map((p) => p.id)],
+        options.sitemapLocationIds ?? [
+          ...states.map((state) => state.id),
+          ...[...localities.values()].flat().map((p) => p.id),
+        ],
       ),
     ],
     [KATALOG_URL, katalogPage(states)],
-    ...states.map(
-      (state): [string, string] => [
-        `${KATALOG_URL}?locationId=${state.id}`,
-        katalogPage(localities.get(state.id) ?? []),
-      ],
-    ),
+    ...states.map((state): [string, string] => [
+      `${KATALOG_URL}?locationId=${state.id}`,
+      katalogPage(localities.get(state.id) ?? []),
+    ]),
   ]);
 
   const urls: string[] = [];
@@ -82,9 +78,7 @@ function fakeSite(options: SiteOptions = {}): FakeSite {
         return Promise.reject(new SiteError(`GET ${url} answered 503`));
       }
       const body = pages.get(url);
-      return body === undefined
-        ? Promise.reject(new SiteError(`GET ${url} answered 404`))
-        : Promise.resolve(body);
+      return body === undefined ? Promise.reject(new SiteError(`GET ${url} answered 404`)) : Promise.resolve(body);
     },
   };
 }
@@ -93,9 +87,7 @@ const bundledCategories = (ids: readonly number[] = CATEGORY_IDS): Map<number, s
   new Map(ids.map((id) => [id, `c${id}`]));
 
 const bundledLocations = (): Map<number, string> =>
-  new Map(
-    [...STATES, ...[...LOCALITIES.values()].flat()].map((place) => [place.id, place.name]),
-  );
+  new Map([...STATES, ...[...LOCALITIES.values()].flat()].map((place) => [place.id, place.name]));
 
 const bundled = () => ({ categories: bundledCategories(), locations: bundledLocations() });
 
@@ -157,11 +149,7 @@ describe("the location leg", () => {
     const site = fakeSite();
     await checkLocationDrift(site.get, bundledLocations());
     expect(site.urls).toHaveLength(18);
-    expect(site.urls.slice(0, 3)).toEqual([
-      CITIES_SITEMAP_URL,
-      KATALOG_URL,
-      `${KATALOG_URL}?locationId=100`,
-    ]);
+    expect(site.urls.slice(0, 3)).toEqual([CITIES_SITEMAP_URL, KATALOG_URL, `${KATALOG_URL}?locationId=100`]);
   });
 
   it("is clean when both the ids and the German names agree", async () => {

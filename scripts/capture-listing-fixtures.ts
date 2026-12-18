@@ -114,9 +114,7 @@ function locality(rendered: string, redact: ReturnType<typeof redactor>, index: 
   // because it is a shape the parser has to survive and identifies nobody.
   const names = parts[2]!.split(" - ").map((name) => {
     const qualifier = /\s(\([^)]*\))$/u.exec(name);
-    return qualifier === null
-      ? redact.place(name)
-      : `${redact.place(name.slice(0, qualifier.index))} ${qualifier[1]}`;
+    return qualifier === null ? redact.place(name) : `${redact.place(name.slice(0, qualifier.index))} ${qualifier[1]}`;
   });
   return `${redact.postcode(index)} ${names.join(" - ")}`;
 }
@@ -150,7 +148,10 @@ function gallery($: cheerio.CheerioAPI, redact: ReturnType<typeof redactor>, ind
   });
   return kept.length === 0
     ? ""
-    : `<article id="viewad-product">\n${kept.map((_, node) => $.html(node)).get().join("\n")}\n</article>`;
+    : `<article id="viewad-product">\n${kept
+        .map((_, node) => $.html(node))
+        .get()
+        .join("\n")}\n</article>`;
 }
 
 /** The profile box, and the one element outside it that carries a commercial seller's id. */
@@ -232,8 +233,7 @@ function minimise($: cheerio.CheerioAPI, name: string, index: number, body: stri
 
   const kept = [
     $.html(title),
-    ...SECTIONS.map((selector) => $.html($(selector).first()))
-      .filter((html) => html !== ""),
+    ...SECTIONS.map((selector) => $.html($(selector).first())).filter((html) => html !== ""),
     gallery($, redact, index),
     ...seller($, redact, index, name),
   ].filter((html) => html !== "");

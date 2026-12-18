@@ -79,17 +79,11 @@ async function generate(): Promise<CityDatasetFile> {
   };
 
   for (const [index, state] of states.entries()) {
-    const children = readKatalog(
-      await get(`${KATALOG_URL}?locationId=${state.id}`),
-      `localities in ${state.name}`,
-    );
+    const children = readKatalog(await get(`${KATALOG_URL}?locationId=${state.id}`), `localities in ${state.name}`);
     for (const child of children) file.locations.push([child.id, child.name, slugFor(child), index]);
   }
 
-  const ids = new Set([
-    ...file.states.map(([id]) => id),
-    ...file.locations.map(([id]) => id),
-  ]);
+  const ids = new Set([...file.states.map(([id]) => id), ...file.locations.map(([id]) => id)]);
   if (ids.size !== file.states.length + file.locations.length) fail("the catalogue repeated an id");
 
   // The reconciliation: every id the sitemap publishes must be a node here.
@@ -99,7 +93,10 @@ async function generate(): Promise<CityDatasetFile> {
   if (orphans.length > 0) {
     fail(
       `${orphans.length} sitemap id(s) are in neither catalogue tier, ` +
-        `e.g. ${orphans.slice(0, 5).map((id) => `l${id} (${slugs.get(id)})`).join(", ")}`,
+        `e.g. ${orphans
+          .slice(0, 5)
+          .map((id) => `l${id} (${slugs.get(id)})`)
+          .join(", ")}`,
     );
   }
   note(`recovered ${derived.length} id(s) the sitemap withholds, all verified against /stadt/ pages`);
@@ -119,9 +116,7 @@ function reportDrift(file: CityDatasetFile): void {
   }
   const previous: CityDatasetFile = JSON.parse(readFileSync(OUTPUT, "utf8"));
   const named = (dataset: CityDatasetFile) =>
-    new Map<number, string>(
-      [...dataset.states, ...dataset.locations].map(([id, name]) => [id, name]),
-    );
+    new Map<number, string>([...dataset.states, ...dataset.locations].map(([id, name]) => [id, name]));
   const before = named(previous);
   const after = named(file);
   const added = [...after.keys()].filter((id) => !before.has(id));
@@ -133,7 +128,10 @@ function reportDrift(file: CityDatasetFile): void {
     return;
   }
   const sample = (ids: number[], names: Map<number, string>) =>
-    ids.slice(0, 10).map((id) => `l${id} ${names.get(id)}`).join(", ");
+    ids
+      .slice(0, 10)
+      .map((id) => `l${id} ${names.get(id)}`)
+      .join(", ");
 
   if (added.length > 0) note(`added ${added.length}: ${sample(added, after)}`);
   if (removed.length > 0) note(`REMOVED ${removed.length}: ${sample(removed, before)}`);
@@ -148,12 +146,7 @@ function serialise(file: CityDatasetFile): string {
 
 // The shared readers throw a bare `SiteError`; `fail` is what names this script
 // in every other message, so a failure reads the same wherever it came from.
-const file = await generate().catch((error: unknown) =>
-  fail(error instanceof Error ? error.message : String(error)),
-);
+const file = await generate().catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)));
 reportDrift(file);
 writeFileSync(OUTPUT, serialise(file), "utf8");
-note(
-  `wrote ${file.states.length} federal states and ${file.locations.length} localities ` +
-    `to ${OUTPUT.pathname}`,
-);
+note(`wrote ${file.states.length} federal states and ${file.locations.length} localities ` + `to ${OUTPUT.pathname}`);

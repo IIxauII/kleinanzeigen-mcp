@@ -38,10 +38,7 @@ describe("the maintenance scripts' GET", () => {
     await vi.runAllTimersAsync();
     await second;
 
-    expect(calls.map((call) => call.url)).toEqual([
-      "https://example.test/a",
-      "https://example.test/b",
-    ]);
+    expect(calls.map((call) => call.url)).toEqual(["https://example.test/a", "https://example.test/b"]);
     expect(calls[1]!.at - calls[0]!.at).toBeGreaterThanOrEqual(REQUEST_GAP_MS);
     expect(REQUEST_GAP_MS).toBe(1500);
   });
@@ -71,25 +68,19 @@ describe("the maintenance scripts' GET", () => {
     const { fetchImpl } = recorder(() => new Response("", { status: 503 }));
     const get = createGet({ fetchImpl, gapMs: 0, onRequest: () => {} });
     await expect(get("https://example.test/a")).rejects.toThrow(SiteError);
-    await expect(get("https://example.test/a")).rejects.toThrow(
-      "GET https://example.test/a answered 503",
-    );
+    await expect(get("https://example.test/a")).rejects.toThrow("GET https://example.test/a answered 503");
   });
 
   it("turns a refused connection into the same SiteError, not a raw fetch failure", async () => {
     const fetchImpl: typeof fetch = () => Promise.reject(new TypeError("fetch failed"));
     const get = createGet({ fetchImpl, gapMs: 0, onRequest: () => {} });
-    await expect(get("https://example.test/a")).rejects.toThrow(
-      "GET https://example.test/a failed: fetch failed",
-    );
+    await expect(get("https://example.test/a")).rejects.toThrow("GET https://example.test/a failed: fetch failed");
   });
 
   it("says what it fetched and how much of it came back", async () => {
     const lines: string[] = [];
     const { fetchImpl } = recorder(() => new Response("12345"));
-    await createGet({ fetchImpl, gapMs: 0, onRequest: (line) => lines.push(line) })(
-      "https://example.test/a",
-    );
+    await createGet({ fetchImpl, gapMs: 0, onRequest: (line) => lines.push(line) })("https://example.test/a");
     expect(lines).toEqual(["GET https://example.test/a → 200, 5 chars"]);
   });
 });

@@ -22,10 +22,7 @@ export const sleepMs = (ms: number): Promise<void> => new Promise((resolve) => s
  * Run a release step that takes exactly one version argument, and turn what it
  * did into the exit code `exec` reads.
  */
-export async function runVersionStep(
-  usage: string,
-  step: (version: string) => Promise<number>,
-): Promise<number> {
+export async function runVersionStep(usage: string, step: (version: string) => Promise<number>): Promise<number> {
   const args = process.argv.slice(2);
   if (args.length !== 1) {
     note(`${args.length === 0 ? "no version given" : "too many arguments"}\n${usage}`);

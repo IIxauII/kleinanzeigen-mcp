@@ -14,7 +14,14 @@ const fixture = (name: string): string =>
 const DIRECTORY_URL = "https://www.kleinanzeigen.de/_actions/proPublicWeb.brandingIndex.searchBrandings/";
 
 const TREE: CategoryTree = [
-  { category_id: 210, name: "Auto, Rad & Boot", slug: "auto-rad-boot", path: "auto-rad-boot", parent_id: null, parent_name: null },
+  {
+    category_id: 210,
+    name: "Auto, Rad & Boot",
+    slug: "auto-rad-boot",
+    path: "auto-rad-boot",
+    parent_id: null,
+    parent_name: null,
+  },
 ];
 
 const CITIES: CityDataset = [

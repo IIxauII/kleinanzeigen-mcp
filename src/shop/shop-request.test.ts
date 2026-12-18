@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  GetShopArgsSchema,
-  isFiltered,
-  shopAdsRequest,
-  shopPageUrl,
-  SHOP_PAGE_SIZE,
-} from "./shop-request.ts";
+import { GetShopArgsSchema, isFiltered, shopAdsRequest, shopPageUrl, SHOP_PAGE_SIZE } from "./shop-request.ts";
 
 const args = (overrides: Record<string, unknown> = {}) =>
   GetShopArgsSchema.parse({ shop_slug: "Autohaus-CCC-GmbH", ...overrides });
@@ -20,7 +14,15 @@ describe("get_shop's arguments", () => {
   });
 
   it("refuses a pasted URL rather than deciding which part of it to believe", () => {
-    for (const slug of ["/pro/a-shop", "a-shop?page=2", "a-shop#top", "https://www.kleinanzeigen.de/pro/a", "", ".", ".."]) {
+    for (const slug of [
+      "/pro/a-shop",
+      "a-shop?page=2",
+      "a-shop#top",
+      "https://www.kleinanzeigen.de/pro/a",
+      "",
+      ".",
+      "..",
+    ]) {
       expect(GetShopArgsSchema.safeParse({ shop_slug: slug }).success).toBe(false);
     }
   });
@@ -69,9 +71,8 @@ describe("the inventory RPC's request", () => {
     // The action validates them that way and answers the other spelling with
     // HTTP 400 and a field-level complaint.
     expect(
-      shopAdsRequest(
-        args({ keywords: "kajak", category_id: 153, location_id: 24218, min_price: 20, max_price: 40 }),
-      ).body,
+      shopAdsRequest(args({ keywords: "kajak", category_id: 153, location_id: 24218, min_price: 20, max_price: 40 }))
+        .body,
     ).toEqual({
       brandName: "Autohaus-CCC-GmbH",
       keywords: "kajak",

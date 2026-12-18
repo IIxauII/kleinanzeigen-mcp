@@ -44,7 +44,9 @@ describe("the listing detail page's JS init", () => {
   it("reads a missing amount as missing, never as zero", () => {
     // A bare `VB` is `adPrice: null`, and it must stay structurally
     // unconfusable with a giveaway (SPEC 3.1).
-    const bare = readViewAdInit(init(LIVE.replace("adPrice: 730.00", "adPrice: null").replace("'FIXED'", "'NEGOTIABLE'")));
+    const bare = readViewAdInit(
+      init(LIVE.replace("adPrice: 730.00", "adPrice: null").replace("'FIXED'", "'NEGOTIABLE'")),
+    );
     expect(bare).toMatchObject({ price_type: "NEGOTIABLE", price_amount: null });
   });
 

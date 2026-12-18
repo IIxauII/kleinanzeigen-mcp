@@ -1,11 +1,6 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  isCityDatasetLoaded,
-  loadCityDataset,
-  resetCityDataset,
-  type CityDataset,
-} from "../locations/city-dataset.ts";
+import { isCityDatasetLoaded, loadCityDataset, resetCityDataset, type CityDataset } from "../locations/city-dataset.ts";
 import { createServer } from "../server.ts";
 import { FIND_LOCATION_DESCRIPTION } from "./find-location.ts";
 
@@ -14,10 +9,7 @@ const BUNDLED = new URL("../../data/cities.json", import.meta.url);
 async function connect(readCityDataset?: () => CityDataset): Promise<Client> {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test-client", version: "0.0.0" });
-  await Promise.all([
-    createServer({ readCityDataset }).connect(serverTransport),
-    client.connect(clientTransport),
-  ]);
+  await Promise.all([createServer({ readCityDataset }).connect(serverTransport), client.connect(clientTransport)]);
   return client;
 }
 

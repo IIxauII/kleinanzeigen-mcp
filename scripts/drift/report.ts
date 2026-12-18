@@ -177,18 +177,14 @@ export function formatReport(reports: readonly DatasetReport[]): string[] {
       continue;
     }
     lines.push(`${report.dataset}: DRIFTED — ${counts}`);
-    const ids = (list: readonly number[]) =>
-      firstFew(list, (id) => `${prefix}${id}`).join(", ");
+    const ids = (list: readonly number[]) => firstFew(list, (id) => `${prefix}${id}`).join(", ");
     if (report.added.length > 0) {
       lines.push(`  added ${report.added.length}: ${ids(report.added)}`);
     }
     if (report.removed.length > 0) {
       lines.push(`  REMOVED ${report.removed.length}: ${ids(report.removed)}`);
     }
-    for (const line of firstFew(
-      report.renamed,
-      ({ id, from, to }) => `renamed: ${prefix}${id} ${from} → ${to}`,
-    )) {
+    for (const line of firstFew(report.renamed, ({ id, from, to }) => `renamed: ${prefix}${id} ${from} → ${to}`)) {
       lines.push(`  ${line}`);
     }
     lines.push(`  rebuild: ${REBUILD_COMMANDS[report.dataset]}`);

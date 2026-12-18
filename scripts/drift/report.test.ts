@@ -138,14 +138,18 @@ describe("the stderr report", () => {
   });
 
   it("shouts about removals, because a removed id stops resolving for a caller", () => {
-    const lines = formatReport([reportFor("locations", bundled([[1, "Alt"]]), { ids: new Set<number>(), names: null })]);
+    const lines = formatReport([
+      reportFor("locations", bundled([[1, "Alt"]]), { ids: new Set<number>(), names: null }),
+    ]);
     expect(lines).toContain("  REMOVED 1: l1");
   });
 
   it("caps a taxonomy-wide change at ten ids and counts the rest", () => {
     const live = new Set(Array.from({ length: 13 }, (_, index) => 1000 + index));
     const lines = formatReport([reportFor("categories", new Map(), { ids: live, names: null })]);
-    expect(lines[1]).toBe("  added 13: c1000, c1001, c1002, c1003, c1004, c1005, c1006, c1007, c1008, c1009, … and 3 more");
+    expect(lines[1]).toBe(
+      "  added 13: c1000, c1001, c1002, c1003, c1004, c1005, c1006, c1007, c1008, c1009, … and 3 more",
+    );
   });
 
   it("says a clean dataset is clean, so a clean run is not silence", () => {

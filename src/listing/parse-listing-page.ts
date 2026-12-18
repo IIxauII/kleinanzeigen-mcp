@@ -81,9 +81,7 @@ function price(init: ViewAdInit, rendered: string): Price {
         if (init.price_amount === null) throw new ParseError("a fixed price with no amount");
         return { kind: "Fixed", amount: init.price_amount };
       case "NEGOTIABLE":
-        return init.price_amount === null
-          ? { kind: "Negotiable" }
-          : { kind: "Negotiable", amount: init.price_amount };
+        return init.price_amount === null ? { kind: "Negotiable" } : { kind: "Negotiable", amount: init.price_amount };
       case "GIVE_AWAY":
         return { kind: "Giveaway" };
       // The category has no price field, which is a normal state (SPEC 3.1).

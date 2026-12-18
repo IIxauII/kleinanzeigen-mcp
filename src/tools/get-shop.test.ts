@@ -33,9 +33,7 @@ function site(page: string, rpc: string, status = 200): FetchImpl {
       method: init.method ?? "GET",
       body: typeof init.body === "string" ? JSON.parse(init.body) : undefined,
     });
-    return url === RPC_URL
-      ? landing(fixture(rpc, "json"), url, status)
-      : landing(fixture(page), url);
+    return url === RPC_URL ? landing(fixture(rpc, "json"), url, status) : landing(fixture(page), url);
   };
 }
 

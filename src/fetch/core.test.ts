@@ -67,7 +67,7 @@ function scripted(...replies: Reply[]): {
 }
 
 /** Fake timers mean a rejection lands during `advanceTimersByTimeAsync`, so it is caught up front. */
-const settled = <T,>(promise: Promise<T>): Promise<T | unknown> => promise.catch((error: unknown) => error);
+const settled = <T>(promise: Promise<T>): Promise<T | unknown> => promise.catch((error: unknown) => error);
 
 const core = (impl: FetchImpl, rateLimitMs = 1500, cache = createCache<unknown>()) =>
   createFetchCore({ rateLimitMs, fetchImpl: impl, cache });
@@ -173,23 +173,22 @@ describe("the limiter, from the core's side", () => {
   });
 
   it("measures the gap from the end of the response body, not its headers", async () => {
-    const slowBody = (body: string): Reply => () =>
-      ({
-        ok: true,
-        status: 200,
-        headers: new Headers(),
-        text: async () => {
-          await sleep(700);
-          return body;
-        },
-      }) as unknown as Response;
+    const slowBody =
+      (body: string): Reply =>
+      () =>
+        ({
+          ok: true,
+          status: 200,
+          headers: new Headers(),
+          text: async () => {
+            await sleep(700);
+            return body;
+          },
+        }) as unknown as Response;
     const { impl, calls } = scripted(slowBody("total:1"));
     const fetchCore = core(impl);
     const start = Date.now();
-    const both = Promise.all([
-      fetchCore.fetch(URL_A, parseTotal),
-      fetchCore.fetch(URL_B, parseTotal),
-    ]);
+    const both = Promise.all([fetchCore.fetch(URL_A, parseTotal), fetchCore.fetch(URL_B, parseTotal)]);
     await vi.advanceTimersByTimeAsync(10_000);
     await both;
     expect(calls.map((call) => call.at)).toEqual([start, start + 700 + 1500]);
@@ -199,10 +198,7 @@ describe("the limiter, from the core's side", () => {
     const { impl, calls } = scripted(page("total:1"));
     const fetchCore = core(impl);
     const start = Date.now();
-    const both = Promise.all([
-      fetchCore.fetch(URL_A, parseTotal),
-      fetchCore.fetch(URL_B, parseTotal),
-    ]);
+    const both = Promise.all([fetchCore.fetch(URL_A, parseTotal), fetchCore.fetch(URL_B, parseTotal)]);
     await vi.advanceTimersByTimeAsync(5000);
     await both;
     expect(calls.map((call) => call.at)).toEqual([start, start + 1500]);
@@ -245,9 +241,7 @@ describe("backoff on 429 and 5xx", () => {
   });
 
   it("fails loud past the 60 s cap rather than sleeping through it", async () => {
-    const { impl, calls } = scripted(
-      page("slow down", { status: 429, headers: { "retry-after": "600" } }),
-    );
+    const { impl, calls } = scripted(page("slow down", { status: 429, headers: { "retry-after": "600" } }));
     const pending = settled(core(impl).fetch(URL_A, parseTotal));
     await vi.advanceTimersByTimeAsync(600_000);
     expect(await pending).toMatchObject({ message: expect.stringContaining("Retry-After") });

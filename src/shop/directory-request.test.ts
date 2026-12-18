@@ -1,20 +1,24 @@
 import { describe, expect, it } from "vitest";
 import type { CategoryTree } from "../categories/category-tree.ts";
-import {
-  DIRECTORY_PAGE_SIZE,
-  directoryRequest,
-  findShopArgsSchema,
-  type FindShopArgs,
-} from "./directory-request.ts";
+import { DIRECTORY_PAGE_SIZE, directoryRequest, findShopArgsSchema, type FindShopArgs } from "./directory-request.ts";
 
 const TREE: CategoryTree = [
-  { category_id: 210, name: "Auto, Rad & Boot", slug: "auto-rad-boot", path: "auto-rad-boot", parent_id: null, parent_name: null },
+  {
+    category_id: 210,
+    name: "Auto, Rad & Boot",
+    slug: "auto-rad-boot",
+    path: "auto-rad-boot",
+    parent_id: null,
+    parent_name: null,
+  },
 ];
 
 /** A reader that fails the test if it is read at all — laziness is the assertion. */
-const never = <T>(what: string) => (): T => {
-  throw new Error(`the ${what} was read`);
-};
+const never =
+  <T>(what: string) =>
+  (): T => {
+    throw new Error(`the ${what} was read`);
+  };
 
 const parse = (args: unknown): FindShopArgs => findShopArgsSchema(() => TREE).parse(args);
 

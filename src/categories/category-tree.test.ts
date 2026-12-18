@@ -1,11 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  isCategoryTreeLoaded,
-  loadCategoryTree,
-  resetCategoryTree,
-  type CategoryNode,
-} from "./category-tree.ts";
+import { isCategoryTreeLoaded, loadCategoryTree, resetCategoryTree, type CategoryNode } from "./category-tree.ts";
 
 const BUNDLED = new URL("../../data/category-tree.json", import.meta.url);
 

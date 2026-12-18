@@ -64,9 +64,7 @@ describe("the rows of a search results page", () => {
   });
 
   it("leaves distance null where no radius was in play", () => {
-    expect(parse("search-page-50").listings.every((listing) => listing.distance_km === null)).toBe(
-      true,
-    );
+    expect(parse("search-page-50").listings.every((listing) => listing.distance_km === null)).toBe(true);
   });
 
   it("counts a row's images off the gallery counter, and a counterless row as one", () => {
@@ -135,9 +133,7 @@ describe("the rows of a search results page", () => {
 
   it("reads an unlinked row's url off the row, not off the heading it has no anchor for", () => {
     const page = parse("search-unlinked-title");
-    expect(page.listings.every((listing) => listing.url.startsWith(`${ORIGIN}/s-anzeige/`))).toBe(
-      true,
-    );
+    expect(page.listings.every((listing) => listing.url.startsWith(`${ORIGIN}/s-anzeige/`))).toBe(true);
   });
 });
 
@@ -178,10 +174,7 @@ describe("TOP listings", () => {
   it("carry no posting date, which the row reports as null", () => {
     // See SPEC §3.3's correction: the site renders no date cell on a TOP row.
     const { listings } = parse("search-page-1");
-    expect(listings.filter((listing) => listing.posted === null).map((l) => l.promoted)).toEqual([
-      true,
-      true,
-    ]);
+    expect(listings.filter((listing) => listing.posted === null).map((l) => l.promoted)).toEqual([true, true]);
   });
 });
 
@@ -203,16 +196,13 @@ describe("the results summary", () => {
     expect(JSON.stringify(page)).not.toContain("Comics");
   });
 
-  it("never reads a total off rel=\"canonical\" or a facet pre-count", () => {
+  it('never reads a total off rel="canonical" or a facet pre-count', () => {
     // Canonical lies about location scope, and the unfiltered `Direkt kaufen`
     // pre-count is a threefold overstatement. Every total comes off the
     // summary of the *filtered* request (SPEC 5.5).
     const doctored = fixture("search-page-1")
       .replace("<body>", '<body><link rel="canonical" href="/s-fahrrad/k0" />')
-      .replace(
-        "</body>",
-        '<div class="browsebox"><span class="j-count">793.124</span></div></body>',
-      );
+      .replace("</body>", '<div class="browsebox"><span class="j-count">793.124</span></div></body>');
     const page = parseSearchPage(doctored, { page: 1, degenerateForm: false, now: NOW });
     expect(page.total).toBe(38995);
   });
@@ -306,12 +296,7 @@ describe("the loud failures", () => {
       "",
       "the ld+json blocks",
     );
-    const doctored = rewrite(
-      stripped,
-      /(<\/h3>\s*)<p[^>]*>[\s\S]*?<\/p>/gu,
-      "$1",
-      "the visible description snippets",
-    );
+    const doctored = rewrite(stripped, /(<\/h3>\s*)<p[^>]*>[\s\S]*?<\/p>/gu, "$1", "the visible description snippets");
     expect(() => parseSearchPage(doctored, { page: 1, degenerateForm: false, now: NOW })).toThrow(
       /has no description on either surface/u,
     );
@@ -331,9 +316,7 @@ describe("the loud failures", () => {
     // is not a number that query can honestly produce (SPEC 5.7).
     const doctored = withSummary("search-page-1", "1 - 1 von 1");
     const options = { page: 1, now: NOW };
-    expect(() => parseSearchPage(doctored, { ...options, degenerateForm: true })).toThrow(
-      ParseError,
-    );
+    expect(() => parseSearchPage(doctored, { ...options, degenerateForm: true })).toThrow(ParseError);
     // The same page from a query that could honestly return one is data.
     expect(parseSearchPage(doctored, { ...options, degenerateForm: false }).total).toBe(1);
   });

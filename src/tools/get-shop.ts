@@ -120,9 +120,7 @@ export function registerGetShop(server: McpServer): void {
       const page = args.page ?? 1;
       const fromIsland = page === 1 && !isFiltered(args);
       try {
-        const result = fromIsland
-          ? await fromShopPage(args.shop_slug, page)
-          : await fromInventoryRpc(args, page);
+        const result = fromIsland ? await fromShopPage(args.shop_slug, page) : await fromInventoryRpc(args, page);
         // **No slug.** §6.4 keeps seller names out of the log, and a shop slug
         // is a seller's name in handle form — `search_listings` logs neither
         // its keyword nor its location for the same reason. The `fetch` line's

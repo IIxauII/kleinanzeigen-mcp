@@ -14,10 +14,7 @@ const BUNDLED = new URL("../../data/category-tree.json", import.meta.url);
 async function connect(readCategoryTree?: () => CategoryTree): Promise<Client> {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test-client", version: "0.0.0" });
-  await Promise.all([
-    createServer({ readCategoryTree }).connect(serverTransport),
-    client.connect(clientTransport),
-  ]);
+  await Promise.all([createServer({ readCategoryTree }).connect(serverTransport), client.connect(clientTransport)]);
   return client;
 }
 

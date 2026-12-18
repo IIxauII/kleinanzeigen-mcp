@@ -2,12 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CategoryTree } from "./category-tree.ts";
 import { findCategories, qualifiedName } from "./find-categories.ts";
 
-const node = (
-  category_id: number,
-  name: string,
-  slug: string,
-  parent: { id: number; name: string } | null,
-) => ({
+const node = (category_id: number, name: string, slug: string, parent: { id: number; name: string } | null) => ({
   category_id,
   name,
   slug,

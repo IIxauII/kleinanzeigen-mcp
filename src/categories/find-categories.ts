@@ -14,7 +14,5 @@ export function qualifiedName(node: CategoryNode): string {
  * Zero matches is an answer, not an error.
  */
 export function findCategories(tree: CategoryTree, query: string): CategoryNode[] {
-  return tree.filter(
-    (node) => foldedMatch(query, node.name) || foldedMatch(query, qualifiedName(node)),
-  );
+  return tree.filter((node) => foldedMatch(query, node.name) || foldedMatch(query, qualifiedName(node)));
 }

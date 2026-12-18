@@ -99,11 +99,7 @@ describe("page 1 of a shop, read off the shop page's islands", () => {
 
   it("keeps the size tags the shop cards carry and a search row does not", () => {
     const { listings } = ok("shop-page");
-    expect(listings.filter((row) => row.tags.length > 0).map((row) => row.tags)).toEqual([
-      ["L"],
-      ["45.5"],
-      ["XXXL"],
-    ]);
+    expect(listings.filter((row) => row.tags.length > 0).map((row) => row.tags)).toEqual([["L"], ["45.5"], ["XXXL"]]);
   });
 
   it("answers gone for a slug that names no shop, though the page is HTTP 200 and shop-shaped", () => {
@@ -159,7 +155,10 @@ describe("page 1 of a shop, read off the shop page's islands", () => {
   it("shouts rather than reporting no store id where storeId changed shape", () => {
     // A shop without one is a real shape and reads null; a `storeId` arriving
     // as a number is the encoding having moved (SPEC 5.8).
-    const page = fixture("shop-page").replace("&quot;storeId&quot;:[0,&quot;60000&quot;]", "&quot;storeId&quot;:[0,60000]");
+    const page = fixture("shop-page").replace(
+      "&quot;storeId&quot;:[0,&quot;60000&quot;]",
+      "&quot;storeId&quot;:[0,60000]",
+    );
     expect(page).not.toBe(fixture("shop-page"));
     expect(() => parseShopPage(page, { finalUrl: shopPageUrl(SLUG) })).toThrow(ParseError);
   });

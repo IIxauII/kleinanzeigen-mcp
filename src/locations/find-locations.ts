@@ -26,7 +26,6 @@ export function qualifiedLocationName(location: LocationNode): string {
  */
 export function findLocations(dataset: CityDataset, query: string): LocationNode[] {
   return dataset.filter(
-    (location) =>
-      foldedMatch(query, location.name) || foldedMatch(query, qualifiedLocationName(location)),
+    (location) => foldedMatch(query, location.name) || foldedMatch(query, qualifiedLocationName(location)),
   );
 }

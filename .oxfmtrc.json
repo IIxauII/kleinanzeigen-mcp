@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 120,
+  // npm and semantic-release rewrite package.json, and neither keeps a sorted order.
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    // Hand-wrapped prose, and SPEC.md blocks that tests compare verbatim.
+    "**/*.md",
+    // Written by the generators and the capture scripts, in their own layout.
+    "data/**",
+    "tests/fixtures/**"
+  ]
+}

@@ -46,9 +46,7 @@ function decodeAstroProp(value: unknown): unknown {
     fail(`the search form's category list carries an Astro value tagged ${JSON.stringify(tag)}`);
   }
   if (value !== null && typeof value === "object") {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, inner]) => [key, decodeAstroProp(inner)]),
-    );
+    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, decodeAstroProp(inner)]));
   }
   return value;
 }
@@ -109,9 +107,7 @@ function readHomepage(html: string): { picker: Map<number, Set<number>>; labels:
  */
 function crossCheckPartitions(nodes: CategoryNode[], picker: Map<number, Set<number>>): void {
   for (const [id, pickerChildren] of picker) {
-    const sitemapChildren = new Set(
-      nodes.filter((node) => node.parent_id === id).map((node) => node.category_id),
-    );
+    const sitemapChildren = new Set(nodes.filter((node) => node.parent_id === id).map((node) => node.category_id));
     const onlySitemap = [...sitemapChildren].filter((child) => !pickerChildren.has(child));
     const onlyPicker = [...pickerChildren].filter((child) => !sitemapChildren.has(child));
     if (onlySitemap.length > 0 || onlyPicker.length > 0) {
@@ -218,9 +214,7 @@ function reportDrift(nodes: CategoryNode[]): void {
 
 // The shared `get` throws a bare `SiteError`; `fail` is what names this script
 // in every other message, so a failure reads the same wherever it came from.
-const nodes = await generate().catch((error: unknown) =>
-  fail(error instanceof Error ? error.message : String(error)),
-);
+const nodes = await generate().catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)));
 const topLevelCount = nodes.filter((node) => node.parent_id === null).length;
 
 reportDrift(nodes);
