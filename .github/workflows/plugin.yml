@@ -24,15 +24,18 @@ on:
 permissions:
   contents: read
 
+# For privacy: mise's versions host counts users and installs from its request logs.
+env:
+  MISE_USE_VERSIONS_HOST: "false"
+  MISE_USE_VERSIONS_HOST_TRACK: "false"
+
 jobs:
   validate:
     name: claude plugin validate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
       - run: npm install --global @anthropic-ai/claude-code
       # `--strict` on both: the manifest the marketplace declares and the
       # manifest the plugin ships are separate documents and either can rot.

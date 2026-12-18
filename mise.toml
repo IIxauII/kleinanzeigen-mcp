@@ -1,0 +1,14 @@
+# Kept to plain [tools] and [tasks] so it loads without `mise trust`.
+
+# The first is the one in use: the active LTS, which the release also runs on. The others are the rest
+# of what `engines` supports, down to its floor, for `MISE_NODE_VERSION=22 mise run check`.
+[tools]
+node = ["26", "24", "22"]
+
+[tasks.install]
+description = "Install the dependencies exactly as package-lock.json records them"
+run = "npm ci"
+
+[tasks.check]
+description = "Build, typecheck and test: the local gate before a PR, and the one CI runs"
+run = ["npm run build", "npm run typecheck", "npm test"]

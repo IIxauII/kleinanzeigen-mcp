@@ -105,11 +105,14 @@ Two things are worth knowing before you pick it. The bundle **ships unsigned**, 
 
 Run from a clone. This is the development path rather than an install channel — it is the only one that yields a tree the drift check and the fixture-capture scripts can run in.
 
+Node comes from [mise](https://mise.jdx.dev), at the version `mise.toml` and `mise.lock` pin. Without mise, any Node 22 or newer works: `npm install && npm run build`.
+
 ```bash
 git clone git@github.com:IIxauII/kleinanzeigen-mcp.git
 cd kleinanzeigen-mcp
-npm install
-npm run build
+mise install       # Node
+mise run install   # npm ci
+mise run check     # build, typecheck and test: the gate CI runs
 ```
 
 `npm run build` produces a single-file ESM bundle at `dist/index.js` plus two sidecar datasets beside it. Point a client at it by absolute path:
@@ -126,6 +129,8 @@ npm run build
 ```
 
 ```bash
+MISE_NODE_VERSION=22 mise run check   # the same gate on the oldest supported Node
+
 npm test           # the whole suite
 npm run typecheck  # tsc --noEmit, which is the real typecheck
 npm run build      # tsup, into dist/
