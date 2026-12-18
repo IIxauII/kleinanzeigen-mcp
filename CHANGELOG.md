@@ -1,3 +1,10 @@
+# [1.2.0](https://github.com/IIxauII/kleinanzeigen-mcp/compare/v1.1.0...v1.2.0) (2026-12-18)
+
+
+### Features
+
+* **data:** refresh both datasets against the live site ([#106](https://github.com/IIxauII/kleinanzeigen-mcp/issues/106)) ([0f26cd0](https://github.com/IIxauII/kleinanzeigen-mcp/commit/0f26cd00bfb8ca7000adbe751d3632cb8939cd31)), closes [#102](https://github.com/IIxauII/kleinanzeigen-mcp/issues/102) [#102](https://github.com/IIxauII/kleinanzeigen-mcp/issues/102)
+
 # [1.1.0](https://github.com/IIxauII/kleinanzeigen-mcp/compare/v1.0.1...v1.1.0) (2026-10-31)
 
 
