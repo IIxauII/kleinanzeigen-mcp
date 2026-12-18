@@ -27,7 +27,8 @@
  * (SPEC 7).
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { CityDatasetFileSchema, type CityDatasetFile } from "../src/locations/city-dataset.ts";
+import { z } from "zod";
+import type { CityDatasetFile } from "../src/locations/city-dataset.ts";
 import { readCitySitemap, readKatalog, slugFromName, type Place } from "./lib/locations.ts";
 import { CITIES_SITEMAP_URL, createGet, KATALOG_URL, note } from "./lib/site.ts";
 
@@ -103,6 +104,10 @@ async function generate(): Promise<CityDatasetFile> {
   return file;
 }
 
+/** Only what the comparison reads, so a row that gains a column can still be diffed. */
+const NamedRowsSchema = z.array(z.tuple([z.number(), z.string()]).rest(z.unknown()));
+const PreviousFileSchema = z.object({ states: NamedRowsSchema, locations: NamedRowsSchema });
+
 /**
  * Names what changed against the dataset already committed. Drift is fixed by
  * shipping a new version, so this reports rather than decides — but a silent
@@ -114,8 +119,8 @@ function reportDrift(file: CityDatasetFile): void {
     note("no dataset was committed yet, so there is nothing to diff against");
     return;
   }
-  const previous = CityDatasetFileSchema.parse(JSON.parse(readFileSync(OUTPUT, "utf8")));
-  const named = (dataset: CityDatasetFile) =>
+  const previous = PreviousFileSchema.parse(JSON.parse(readFileSync(OUTPUT, "utf8")));
+  const named = (dataset: z.infer<typeof PreviousFileSchema>) =>
     new Map<number, string>([...dataset.states, ...dataset.locations].map(([id, name]) => [id, name]));
   const before = named(previous);
   const after = named(file);

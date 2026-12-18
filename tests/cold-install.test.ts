@@ -28,8 +28,8 @@ import { defined } from "./support.ts";
  *   `prepack` the package is `README.md` + `package.json` and a `bin` pointing
  *   at nothing — a failure this project has already had once.
  *
- * It is a test rather than a smoke script so that `npm test` stays the single
- * gate and local and CI cannot drift.
+ * It is a test rather than a smoke script so that `mise run check` stays the
+ * single gate and local and CI cannot drift (SPEC 8.6).
  */
 
 /** What `npm pack --json` says it wrote. */
