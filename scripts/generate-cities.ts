@@ -17,8 +17,8 @@
  *   page is `/s-kategorie-baum.html`, and no rule in the file matches this one.
  *
  * 17 requests, serialised. The two sources reconcile exactly: the katalog's
- * first two tiers are 16 states + 11 215 localities, and the sitemap's 11 091
- * ids are 13 of those states plus 11 078 of those localities. The generator
+ * first two tiers are 16 states + 11 228 localities, and the sitemap's 11 104
+ * ids are 13 of those states plus 11 091 of those localities. The generator
  * asserts that reconciliation and fails rather than shipping a hole.
  *
  * The tree is cut at the second tier, which is where the ids stop being

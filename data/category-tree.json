@@ -433,7 +433,7 @@
   },
   {
     "category_id": 258,
-    "name": "Baby-Ausstattung",
+    "name": "Baby-Ausstattung & Pflege",
     "slug": "babyausstattung",
     "path": "/s-babyausstattung/c258",
     "parent_id": 17,
@@ -456,6 +456,14 @@
     "parent_name": "Familie, Kind & Baby"
   },
   {
+    "category_id": 20,
+    "name": "Kindermöbel",
+    "slug": "kinderzimmermoebel",
+    "path": "/s-kinderzimmermoebel/c20",
+    "parent_id": 17,
+    "parent_name": "Familie, Kind & Baby"
+  },
+  {
     "category_id": 25,
     "name": "Kinderwagen & Buggys",
     "slug": "kinderwagen-buggys",
@@ -464,10 +472,18 @@
     "parent_name": "Familie, Kind & Baby"
   },
   {
-    "category_id": 20,
-    "name": "Kinderzimmermöbel",
-    "slug": "kinderzimmermoebel",
-    "path": "/s-kinderzimmermoebel/c20",
+    "category_id": 503,
+    "name": "Kinderwagen-Zubehör",
+    "slug": "kinderwagen-zubehoer",
+    "path": "/s-kinderwagen-zubehoer/c503",
+    "parent_id": 17,
+    "parent_name": "Familie, Kind & Baby"
+  },
+  {
+    "category_id": 526,
+    "name": "Schulbedarf",
+    "slug": "schulbedarf",
+    "path": "/s-schulbedarf/c526",
     "parent_id": 17,
     "parent_name": "Familie, Kind & Baby"
   },
